@@ -1,0 +1,49 @@
+{
+  "expo": {
+    "name": "Time Pocket",
+    "slug": "time-pocket",
+    "scheme": "timepocket",
+    "version": "0.2.7",
+    "icon": "./assets/icon.png",
+    "backgroundColor": "#17171F",
+    "userInterfaceStyle": "dark",
+    "ios": {
+      "bundleIdentifier": "app.timepocket.mobile",
+      "supportsTablet": true,
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      },
+      "buildNumber": "9"
+    },
+    "android": {
+      "package": "app.timepocket.mobile",
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/foreground.png",
+        "backgroundColor": "#17171F"
+      },
+      "permissions": [
+        "android.permission.SCHEDULE_EXACT_ALARM",
+        "android.permission.POST_NOTIFICATIONS"
+      ],
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
+      "versionCode": 9
+    },
+    "plugins": [
+      [
+        "expo-notifications",
+        {
+          "defaultChannel": "timepocket-reminders",
+          "color": "#FFB559"
+        }
+      ],
+      "expo-sqlite",
+      "@react-native-community/datetimepicker"
+    ]
+  }
+}

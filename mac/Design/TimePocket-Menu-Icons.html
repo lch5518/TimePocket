@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Time Pocket · 메뉴바 아이콘 5종</title>
+<style>
+:root{color-scheme:light;--paper:#faf9f6;--ink:#1d1e21;--quiet:#62646c;--rule:#dededb;--orange:#a15200;--size:16px;--time:13px}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;-webkit-font-smoothing:antialiased;word-break:keep-all}
+main{max-width:1000px;margin:auto;padding:clamp(22px,5vw,54px) 28px 24px}
+header,footer,nav,.title,.controls,.options,button,.snippet,.item,.clock{display:flex;align-items:center}
+header,footer,nav{justify-content:space-between;gap:14px;flex-wrap:wrap}
+header{margin-bottom:26px}
+h1{font-size:clamp(27px,4vw,41px);font-weight:650;letter-spacing:-.05em;line-height:1.18;margin:0}
+small,.label{color:var(--quiet);font-size:12px;font-weight:500}
+small{letter-spacing:.08em}
+p{margin:0}
+nav{border-bottom:1px solid var(--rule);padding-bottom:14px}
+.controls{gap:8px;flex-wrap:wrap}
+.options{padding:3px;background:#e8e7e4;border-radius:9px}
+button{border:none;color:var(--quiet);background:none;border-radius:6px;font:inherit;font-size:13px;font-weight:500;padding:5px 12px;cursor:pointer;justify-content:center}
+button[aria-pressed=true]{background:white;color:var(--ink);box-shadow:0 1px 3px #0002}
+button:focus-visible{outline:2px solid #e89946;outline-offset:2px}
+.row{display:grid;grid-template-columns:1.4fr 1fr 1fr;align-items:center;gap:18px}
+.labels{padding:16px 0 5px}
+.item{gap:clamp(10px,1.8vw,20px)}
+.option{padding:20px 0;border-bottom:1px solid var(--rule)}
+.num{font-size:13px;color:var(--orange);font-weight:600;font-variant-numeric:tabular-nums}
+.glyph{width:45px;height:45px;flex-shrink:0}
+h2{margin:0 0 2px;font-size:19px;letter-spacing:-.025em;font-weight:600}
+.note,footer{font-size:12px;color:var(--quiet)}
+.snippet{height:50px;justify-content:center;gap:16px;border-radius:9px;color:#16171b;background:linear-gradient(110deg,#e8e7e4,#eceef1);box-shadow:inset 0 0 0 1px #8080840a;white-space:nowrap;font-variant-numeric:tabular-nums}
+.dark{color:#fff;background:linear-gradient(107deg,#37383b,#26272a)}
+.clock{font:500 var(--time)/1 -apple-system,BlinkMacSystemFont,Arial,sans-serif;gap:5px;font-variant-numeric:tabular-nums}
+.clock svg{width:var(--size);height:var(--size)}
+.context{display:flex;align-items:center;gap:13px;font-size:13px;font-weight:500}
+.context svg{width:18px;height:16px}.context svg.battery{width:24px}
+[data-state=idle] .elapsed,[data-state=idle] .pause,[data-state=focus] .pause{display:none}
+[data-state=paused] .elapsed{opacity:.72}
+.pause{font-size: .9em;font-weight:800;letter-spacing:.03em}
+[data-scale="2"]{--size:32px;--time:24px}
+[data-scale="2"] .snippet .context{display:none}
+footer{padding:18px 0 0;line-height:1.7}
+@media (max-width:900px){.context span{display:none}.row{grid-template-columns:1.3fr 1fr 1fr;gap:12px}.snippet{gap:11px}.context{gap:9px}.note{font-size:11.5px}.glyph{width:38px;height:38px}}
+@media (max-width:760px){.context{display:none}.row{grid-template-columns:1.35fr 1fr 1fr;gap:9px}.note{display:none}main{padding:22px 18px}.item{gap:10px}.glyph{width:30px;height:30px}h2{font-size:16px}.option{padding:14px 0}[data-scale="2"]{--time:18px;--size:24px}}
+@media (max-width:580px){.labels{display:none}.row.option{grid-template-columns:1fr 1fr;gap:9px}.item{grid-column:span 2}.note{display:block}.item>div{display:flex;gap:10px;align-items:baseline}.snippet{height:40px}.glyph{height:25px;width:25px}h1{font-size:30px}nav{gap:8px}.controls{width:100%;justify-content:space-between}button{padding:5px 9px}header{margin-bottom:18px;gap:6px}header small{font-size:10px}.label{font-size:11px}}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--paper:#18191b;--ink:#faf9f6;--rule:#343538;--orange:#ffb253;--quiet:#b6b7bd}.options{background:#2a2b2e}button[aria-pressed=true]{background:#4a4b4e}}
+</style>
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+<defs>
+<mask id="hands" maskUnits="userSpaceOnUse" x="0" y="0" width="20" height="20"><rect width="20" height="20" fill="white"/><path d="M10 5.7v5.25l5-3.35" fill="none" stroke="black" stroke-width="2.05" stroke-linecap="round" stroke-linejoin="round"/></mask>
+<symbol viewBox="0 0 20 20" id="pocket"><path mask="url(#hands)" fill="currentColor" d="M1.4 3.05Q1.4 1.55 2.9 2Q10 4.6 17.1 2Q18.6 1.55 18.6 3.05V12.2Q18.6 14.2 16.8 15.15L10.8 18.3Q10 18.7 9.2 18.3L3.2 15.15Q1.4 14.2 1.4 12.2Z"/></symbol>
+<symbol viewBox="0 0 20 20" id="orbit"><path fill="none" stroke="currentColor" stroke-width="2.35" stroke-linecap="round" d="M17.7 9.04A7.78 7.78 0 1 1 10.96 2.3"/><circle fill="currentColor" cx="15.6" cy="4.4" r="2.68"/></symbol>
+<symbol viewBox="0 0 20 20" id="fold"><path fill="currentColor" d="M2.2 2.5H18L8.02 9.36ZM2 17.5 12 10.64 17.8 17.5Z"/></symbol>
+<symbol viewBox="0 0 20 20" id="focus"><path fill="none" stroke="currentColor" stroke-width="2.28" stroke-linecap="round" d="M2.1 7V4.75q0-1.5 1.5-1.5H6M14 3.25h2.4q1.5 0 1.5 1.5V7M17.9 13v2.25q0 1.5-1.5 1.5H14M6 16.75H3.6q-1.5 0-1.5-1.5V13"/><circle fill="currentColor" cx="10" cy="10" r="2.5"/></symbol>
+<symbol viewBox="0 0 20 20" id="flame"><path fill="currentColor" fill-rule="evenodd" d="M11.4 0.75C11 5 2.9 6.4 2.9 12.45A7.05 6.85 0 0 0 9.95 19.1C15.8 19.1 18.95 12.9 16.5 7.9Q15.38 10.25 13.57 10.55C15.07 6.6 14.4 3.54 11.4 .75ZM9.88 9.6C8.4 11.13 7.13 13.12 7.13 14.81C7.13 18.17 12.65 18.17 12.65 14.81C12.65 12.73 10.03 11.55 9.88 9.6Z"/></symbol>
+<symbol id="wifi" viewBox="0 0 18 16"><path d="M1.5 5.4Q9-.9 16.5 5.4M4.3 8.1Q9 4.2 13.7 8.1M7 10.85Q9 9.1 11 10.85" stroke="currentColor" stroke-width="1.85" fill="none" stroke-linecap="round"/><circle cx="9" cy="13" r="1.25" fill="currentColor"/></symbol>
+<symbol id="battery" viewBox="0 0 24 16"><rect x=".8" y="3" width="20" height="10" rx="2.7" fill="none" stroke="currentColor" opacity=".7"/><rect x="2.25" y="4.55" width="14" height="6.9" rx="1.3" fill="currentColor"/><path d="M22.3 6v4q2.8-2 0-4" fill="currentColor"/></symbol>
+</defs></svg>
+<main data-state="focus" data-scale="1">
+<header><h1>Time Pocket</h1><small>MAC　 /　 MENU BAR ICONS</small></header>
+<nav><p class="label">메뉴바 아이콘 시안 5종</p><div class="controls">
+<div class="options" role="group" aria-label="타이머 상태" data-select="state">
+<button value="idle" aria-pressed="false">대기</button><button value="focus" aria-pressed="true">몰입 중</button><button value="paused" aria-pressed="false">일시정지</button></div>
+<div class="options" role="group" aria-label="크기" data-select="scale">
+<button value="1" aria-pressed="true">1×</button><button value="2" aria-pressed="false">2×</button></div>
+</div></nav>
+<div class="labels row label"><span>Design</span><span>Light</span><span>Dark</span></div>
+<section id="examples" aria-label="시안 비교"></section>
+<footer><p>기본 배율은 아이콘 16px, 경과 시간 13px입니다. 브라우저 배율 100%에서 비교해 보세요.</p><p>예시 화면이며 실제 앱 설정은 바뀌지 않아요.</p></footer>
+</main>
+<script>
+const entries=[['Pocket','시곗바늘을 담은 주머니'],['Orbit','원을 따라 움직이는 점'],['Fold','접힌 리본 모양의 모래시계'],['Focus','중심에 시선이 모이는 프레임'],['Flame','모바일의 불꽃을 담은 실루엣']];
+function icon(id,cls=''){return '<svg class="'+cls+'" aria-hidden="true"><use href="#'+id+'"/></svg>'}
+function sample(id,mode){
+  return '<div class="snippet '+mode+'"><div class="clock">'+icon(id)+'<span class="pause">Ⅱ</span><span class="elapsed">00:24:18</span></div><div class="context">'+icon('battery','battery')+icon('wifi')+'<span>10:22</span></div></div>';
+}
+document.getElementById('examples').innerHTML=entries.map(([name,note],index)=>{
+  const id=name.toLowerCase();
+  return '<article class="row option"><div class="item"><span class="num">0'+(index+1)+'</span>'+icon(id,'glyph')+'<div><h2>'+name+'</h2><p class="note">'+note+'</p></div></div>'+sample(id,'light')+sample(id,'dark')+'</article>'
+}).join('');
+for(const group of document.querySelectorAll('[data-select]')){
+  group.addEventListener('click',e=>{
+    const b=e.target.closest('button');if(!b)return;
+    document.querySelector('main').dataset[group.dataset.select]=b.value;
+    for(const option of group.children)option.setAttribute('aria-pressed',String(b===option))
+  })
+}
+</script></html>

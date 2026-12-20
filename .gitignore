@@ -1,0 +1,59 @@
+# Local operating-system and editor files
+.DS_Store
+*.xcuserstate
+*.xcuserdata/
+*.swp
+
+# Dependencies and generated build output
+node_modules/
+.expo/
+.build/
+.swiftpm/
+.cache/
+dist/
+build/
+coverage/
+DerivedData/
+.gradle/
+.kotlin/
+Pods/
+/mobile/android/
+/mobile/ios/
+
+# Local preview access routes and runtime data
+.preview-route
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+*.log
+*.xcresult/
+
+# Secrets, signing material and local machine settings
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+*.jks
+*.mobileprovision
+*.provisionprofile
+.xcode.env.local
+google-services.json
+GoogleService-Info.plist
+credentials.json
+.local/
+
+# Packaged releases and temporary export files
+*.apk
+*.aab
+*.ipa
+*.zip
+*.app/
+*.dmg
+*.pkg
+TimePocket-iPhone-QR*.png

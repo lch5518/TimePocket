@@ -1,0 +1,21 @@
+{
+  "name": "time-pocket-iphone-preview",
+  "version": "0.2.7",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node serve.mjs"
+  },
+  "dependencies": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native-web": "~0.21.4",
+    "zod": "4.6.7",
+    "toqr": "0.1.1",
+    "pngjs": "^7.0.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.27.0"
+  }
+}

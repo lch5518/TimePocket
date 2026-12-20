@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Time Pocket for Mac · 메뉴바 체험</title>
+<style>
+:root{color-scheme:dark;--accent:#ffb658;--muted:#b6b6c2;--line:#ffffff18}
+*{box-sizing:border-box}
+body{margin:0;background:#161621;color:#fcfbfa;font:14px/1.5 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;letter-spacing:-.02em;word-break:keep-all;min-height:100vh;font-variant-numeric:tabular-nums}
+body:before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(ellipse 68% 77% at 105% 13%,#60617b77,transparent 97%),radial-gradient(ellipse 69% 36% at 80% 119%,#ffb469 3%,#e3875a88 47%,transparent 100%),linear-gradient(138deg,#16161f 20%,#262738 65%,#191820)}
+button,input,select{font:inherit;color:inherit;letter-spacing:inherit;border:0;border-radius:7px;background:transparent}
+button{padding:6px 9px;cursor:pointer}button:hover,button:focus-visible{background:#ffffff12}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+button:disabled{opacity:.4;cursor:default}
+[hidden]{display:none!important}
+.bar{display:flex;align-items:center;font-size:13px;padding:0 3.6%;height:36px;background:#10101a80;border-bottom:1px solid #fff1;gap:18px;white-space:nowrap}
+#status{display:flex;align-items:center;justify-content:center;margin-left:auto;min-width:34px;gap:7px;font-weight:600;padding:3px 10px}
+#status[aria-expanded=true]{background:#ffffff21}#status[aria-expanded=false]{box-shadow:0 0 0 1px #ffb6588c}
+#symbol{color:var(--accent);font-size:12px;display:flex;align-items:center}svg{display:block}
+main{width:min(1160px,92.8%);margin:0 auto;display:grid;grid-template-columns:minmax(270px,1fr) 348px;gap:60px;align-items:start}
+aside{padding:clamp(65px,13vh,180px) 0 36px;max-width:465px}
+small{font-size:11px;color:var(--accent);font-weight:600;letter-spacing:.12em}
+h1{font-size:clamp(30px,3.6vw,49px);font-weight:600;letter-spacing:-.045em;line-height:1.23;margin:19px 0}
+p{margin:0;color:var(--muted);font-size:14px;line-height:1.7}
+#tip{max-width:390px;min-height:3.5em;font-size:16px;color:#e7e6ee;overflow-wrap:anywhere}
+.tools{margin:25px 0 14px;border-top:1px solid var(--line);padding-top:18px;display:flex;gap:6px;flex-wrap:wrap}
+.tools button{background:#ffffff10;padding:7px 11px;border:1px solid var(--line);font-size:13px}
+.tools button:hover{background:#ffffff20}
+#toggle{color:var(--accent)}
+.foot{font-size:12px;max-width:388px}
+#panel{margin-top:9px;background:#19191ffc;border:1px solid #ffffff25;border-radius:12px;box-shadow:0 22px 65px #0005,0 3px 9px #0002;padding:12px 15px 10px;width:100%;max-height:560px;display:flex;flex-direction:column;overflow:hidden}
+header,.line{display:flex;justify-content:space-between;align-items:center;gap:6px}
+header{font-size:15px;margin:0 0 14px}
+header button,.line button,.link{font-size:13px;color:var(--muted)}
+header b{letter-spacing:-.03em;font-weight:600}
+#home{display:flex;flex-direction:column;min-height:0}
+#clock{text-align:center;margin:3px 0 13px}
+#name,.line .new,.link,#undo{color:var(--accent)}
+#name{display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;max-width:100%;font-size:13px}
+#primary{font-size:42px;font-weight:500;letter-spacing:-.03em;line-height:1.28;margin:0 0 2px}
+#daily{color:var(--muted);font-size:14px}
+#clock.idle{text-align:left;margin:0 0 16px}
+.idle #primary{font-size:34px}.idle #name{color:var(--muted)}
+.actions{display:flex;gap:8px;margin:14px 0 3px}
+.actions button,.solid{background:#34343f;font-size:13px;font-weight:600;flex:1;min-height:34px}
+.actions button:hover,.solid:hover{background:#43434f}
+button.gold{background:var(--accent);color:#21160a;font-weight:650}button.gold:hover{background:#ffc97e}
+#rows,#logs{overflow:auto;min-height:0;scrollbar-width:thin}
+.row{display:flex;align-items:center;width:100%;min-height:40px;margin:0 0 4px;background:#272730;text-align:left;gap:8px;padding:6px 11px}
+.row:hover{background:#343441}.row.selected{background:#493525;color:var(--accent)}
+.row.over{box-shadow:inset 0 2px var(--accent)}
+.row span:first-child,.clip{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.row em{font-size:12px;font-style:normal;flex-shrink:0}.row span:last-child{margin-left:auto;font-size:13px;color:#cccbd4;flex-shrink:0}
+#unassigned{color:var(--muted);font-size:13px;margin-top:3px}
+#undo,#saved{display:block;width:100%;border-radius:7px;font-size:13px;text-align:center;background:#ffb65814;padding:8px;margin:0 0 8px;overflow-wrap:anywhere}
+#saved{color:var(--accent)}.line b{font-size:13px}
+form{padding:4px 0 10px}form .actions{margin-top:6px}
+input[type=text],select{border:1px solid #ffffff30;width:100%;background:#26262f;padding:7px}
+input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
+#message{color:#ffc47c;font-size:12px}
+#other{min-height:0;overflow:auto;padding-bottom:10px}#other p{font-size:13px;margin:12px 0 2px}
+#other h2{font-size:26px;margin:3px 0 16px}#other label{display:block;margin:10px 0}
+.track{height:6px;background:#fff1;border-radius:3px;overflow:hidden;margin:6px 0 15px}
+.track div{background:var(--accent);height:100%}
+#logs>div{border-top:1px solid var(--line);padding:9px 0}
+#editArea{margin-top:16px}
+@media(min-width:1260px){main{margin-right:3.6%}}
+@media(max-width:785px){main{grid-template-columns:1fr;gap:16px;max-width:386px;width:calc(100% - 20px)}#panel{grid-row:1;max-width:348px;justify-self:center}aside{padding:8px 6px 24px}h1,.links{display:none}#tip{font-size:14px;margin:6px 0;min-height:0}.tools{margin:10px 0;padding:12px 0 0;gap:4px}.tools button{padding:6px 8px}.bar{gap:8px}.foot{font-size:12px}}
+@media(max-width:410px){.bar>b{display:none}#primary{font-size:37px}}
+</style>
+</head>
+<body>
+<nav class="bar" aria-label="메뉴바 예시"><b>Finder</b><span class="links">파일　 편집　 보기　 이동　 윈도우　 도움말</span>
+<button id="status" aria-label="Time Pocket 패널 열기 또는 닫기" aria-controls="panel" aria-expanded="true"><span id="symbol"></span><span id="label"></span></button>
+<span id="wall"></span></nav>
+<main>
+<aside>
+<small>TIME POCKET　/　MAC 미리보기</small>
+<h1>작업을 바꿀 때<br>프로젝트만 누르세요.</h1>
+<p id="tip" role="status"></p>
+<div class="tools">
+<button id="toggle">패널 닫기</button><button id="jump">5분 경과</button><button id="sleep">잠자기 체험</button><button id="reset">예시 초기화</button>
+</div>
+<p class="foot">체험용 가상 시계는 첫 조작부터 움직입니다. 프로젝트 행을 끌어 순서를 바꿔 보세요. 열린 페이지에서만 예시가 바뀌며 새로고침하면 초기화됩니다.</p>
+</aside>
+<section id="panel" aria-label="Time Pocket">
+<header><b id="heading">Time Pocket</b><div id="tabs"><button id="report">기록</button><button id="settings">설정</button></div><button id="back" hidden>돌아가기</button></header>
+<div id="home">
+<button id="undo" hidden></button><button id="saved" hidden>저장됨 · 수정</button>
+<div id="clock">
+<b id="name"></b><div id="primary"></div><div id="daily"></div>
+<div class="actions" id="controls"><button id="pause"></button><button id="stop" class="gold">마치기</button></div>
+</div>
+<div class="line"><b>프로젝트</b><button id="add" class="new">＋ 추가</button></div>
+<form id="create" hidden>
+<input id="project" type="text" autocomplete="off" placeholder="프로젝트 이름" aria-label="프로젝트 이름" required maxlength="80"><div id="message" role="alert"></div>
+<div class="actions"><button class="gold">만들고 시작</button><button id="only" type="button">추가만</button><button id="cancel" type="button">취소</button></div>
+</form>
+<div id="rows"></div>
+<button id="unassigned">프로젝트 없이 시작</button>
+</div>
+<div id="other" hidden>
+<div id="totals"><div>오늘 누적</div><h2 id="sum"></h2><div id="graph"></div>
+<div class="line"><b>마친 기록</b></div><div id="logs"></div>
+<div id="editArea" hidden><label for="dest">이 기록을 옮길 프로젝트</label><select id="dest"></select><div class="actions"><button id="move" class="gold">변경</button><button id="discard">닫기</button></div></div>
+<p>시안에서는 오늘의 합계와 프로젝트 정정을 체험할 수 있어요. 맥 앱에서는 별도 창으로 열립니다.</p></div>
+<div id="prefs"><label><input type="checkbox" id="reveal"> 메뉴바에 프로젝트 이름 표시</label><p>화면을 공유할 때 프로젝트명이 보일 수 있어요. 기본값은 시간만 표시합니다.</p><p>전역 단축키와 로그인 시 실행은 맥 앱에서 검증할 항목입니다.</p></div>
+</div>
+</section>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const text=(id,t)=>$(id).textContent=t;
+const two=n=>('0'+n).slice(-2);
+const hms=s=>[two(Math.floor(s/3600)),two(Math.floor(s/60)%60),two(s%60)].join(':');
+const brief=s=>!s?'0분':s<60?s+'초':Math.floor(s/60)+'분';
+const el=(tag,t,cls)=>{const e=document.createElement(tag);e.textContent=t||'';if(cls)e.className=cls;return e};
+const anon='미분류';
+let projects,logs,active,prior,elapsed,savedUntil,startTime,dragged,editIndex;
+function total(k){return logs.reduce((sum,l)=>sum+(!k||l.name===k?l.n:0),0)+(active&&(!k||active.name===k)?active.n:0)}
+function pulse(){
+ if(startTime===null)return;
+ const diff=Math.floor((performance.now()-startTime)/1000);
+ if(diff>0){startTime+=diff*1000;advance(diff)}
+}
+function advance(n){
+ elapsed+=n;
+ if(active&&!active.paused)active.n+=n;
+ if(prior&&elapsed-prior.at>=10){prior=null;text('tip','전환 취소 시간이 지났어요. 기록에서 프로젝트를 바꿔도 전체 시간은 그대로예요.')}
+ displayTimes()
+}
+function displayTimes(){
+ const sum=hms(total());
+ text('wall',hms(37338+elapsed).slice(0,5));
+ text('label',active?(($('reveal').checked?[...active.name].slice(0,6).join('')+'  ':'')+hms(active.n)):'');
+ text('primary',active?hms(active.n):sum);text('daily',active?'오늘 누적　'+sum:'');
+ $('undo').hidden=!prior;
+ if(prior)text('undo',prior.a.name+' → '+active.name+' 전환 취소　'+(10-elapsed+prior.at)+'초');
+ $('saved').hidden=elapsed>=savedUntil;
+ for(const b of $('rows').children)b.lastChild.textContent=brief(total(b.title));
+ if(!$('other').hidden&&!$('totals').hidden)graph()
+}
+function graph(){
+ const t=total();text('sum',hms(t));$('graph').replaceChildren();
+ const names=projects.slice().sort((a,b)=>total(b)-total(a)).concat(anon);
+ for(const name of names){
+  const n=total(name);if(!n)continue;
+  const row=el('div','','line'),track=el('div','','track'),bar=el('div');
+  row.append(el('span',name,'clip'),el('span',hms(n)));
+  bar.style.width=(100*n/t)+'%';track.append(bar);$('graph').append(row,track)
+ }
+}
+function report(){
+ screenFor('기록');$('logs').replaceChildren();
+ for(let i=logs.length-1;i>=0;i--){
+  const l=logs[i],r=el('div','','line'),b=el('button','수정','link');
+  b.onclick=()=>edit(i);r.append(el('span',l.name,'clip'),el('span',hms(l.n)),b);$('logs').append(r)
+ }
+ graph()
+}
+function edit(i){
+ editIndex=i;$('editArea').hidden=false;$('dest').replaceChildren();
+ for(const k of [...projects,anon])$('dest').append(new Option(k,k,false,k===logs[i].name));
+ $('dest').focus();$('editArea').scrollIntoView({block:'nearest'})
+}
+function screenFor(view){
+ const home=!view;text('heading',view||'Time Pocket');$('tabs').hidden=!home;$('back').hidden=home;
+ $('home').hidden=!home;$('other').hidden=home;$('totals').hidden=view!=='기록';$('prefs').hidden=view!=='설정';
+ $('create').hidden=true;$('editArea').hidden=true;text('message','')
+}
+function panel(open){
+ $('panel').hidden=!open;$('status').setAttribute('aria-expanded',String(open));text('toggle',open?'패널 닫기':'패널 열기');
+ screenFor();if(!open)$('status').focus({preventScroll:true})
+}
+function draw(){
+ const a=active,state=!a?'':a.paused?'잠시 멈춤':'몰입 중';
+ text('name',!a?'오늘 누적':a.name+' · '+(a.sleep?'잠자기로 멈췄어요':state));
+ $('clock').classList.toggle('idle',!a);$('controls').hidden=!a;
+ text('pause',a&&a.paused?'계속하기':'잠시 멈추기');
+ $('symbol').innerHTML=a?(a.paused?'Ⅱ':'●'):'<svg viewBox="0 0 24 24" width="18" height="18" stroke="white" stroke-width="2" fill="none"><circle cx="12" cy="14" r="8"/><path d="M9 2h6M12 2v4m0 8 4-4"/></svg>';
+ $('sleep').disabled=!a||a.paused;$('rows').replaceChildren();
+ projects.forEach(name=>{
+  const b=el('button','','row');b.title=name;b.draggable=true;
+  b.append(el('span',name));if(a&&name===a.name){b.classList.add('selected');b.append(el('em',state))}
+  b.append(el('span'));b.onclick=()=>select(name);
+  b.ondragstart=e=>{dragged=name;e.dataTransfer.setData('text/plain',name);e.dataTransfer.effectAllowed='move'};
+  b.ondragover=e=>{if(!dragged)return;e.preventDefault();b.classList.add('over')};
+  b.ondragleave=()=>b.classList.remove('over');
+  b.ondragend=()=>{dragged=null;for(const item of $('rows').children)item.classList.remove('over')};
+  b.ondrop=e=>{
+   e.preventDefault();if(!dragged||dragged===name)return;
+   const place=projects.indexOf(name);projects.splice(projects.indexOf(dragged),1);projects.splice(place,0,dragged);dragged=null;
+   text('tip','목록 순서만 변경했어요. 타이머는 그대로예요.');draw()
+  };
+  $('rows').append(b)
+ });
+ text('unassigned',a&&a.name===anon?'미분류 · '+state:'프로젝트 없이 시작');displayTimes()
+}
+function select(name){
+ if(active&&active.name===name){if(active.paused)pause();else text('tip','이미 진행 중인 프로젝트예요. 시간은 그대로 이어집니다.');return}
+ prior=active?{a:{...active},at:elapsed}:null;
+ if(active)logs.push({...active});
+ active={name,n:0,paused:false};savedUntil=0;
+ text('tip',prior?'‘'+name+'’ 타이머를 시작했어요. 10초 안에 오른쪽 위 타이머를 다시 누르면 전환을 취소할 수 있어요.':'‘'+name+'’ 몰입을 시작했어요. 오른쪽 위 타이머를 눌러 다시 열어 보세요.');
+ draw();panel(false)
+}
+function pause(){
+ if(!active)return;prior=null;active.paused=!active.paused;active.sleep=false;
+ text('tip',active.paused?'일시정지 중이에요. ‘5분 경과’를 눌러도 몰입 시간은 그대로예요.':'멈춰 있던 시간은 빼고 다시 셉니다. 오른쪽 위 타이머를 누르면 패널이 열려요.');
+ draw();if(!active.paused)panel(false)
+}
+function finish(){
+ if(!active)return;logs.push({...active});prior=active=null;savedUntil=elapsed+4;
+ text('tip','입력 없이 바로 저장했어요. ‘기록’에서 오늘 시간을 확인하거나, 다음 프로젝트를 누르세요.');draw()
+}
+function reset(){
+ projects=['개발','회의','문서 작업'];logs=[{name:'개발',n:1800},{name:'회의',n:1380}];
+ active={name:'개발',n:1458,paused:false};prior=startTime=dragged=null;elapsed=savedUntil=0;
+ $('reveal').checked=false;$('project').value='';
+ text('tip','지금은 개발에 몰입 중이에요. ‘회의’ 행을 눌러 보세요. 개발 기록이 저장되는 순간 회의 타이머가 시작돼요.');
+ panel(true);draw()
+}
+function add(start){
+ const name=$('project').value.trim().normalize();
+ if(!name||name===anon||projects.includes(name)){text('message','비어 있거나 이미 쓰는 이름이에요.');return}
+ projects.push(name);$('create').hidden=true;$('project').value='';draw();
+ if(start)select(name);else $('rows').lastChild.focus()
+}
+$('status').onclick=$('toggle').onclick=()=>panel($('panel').hidden);
+$('pause').onclick=pause;$('stop').onclick=finish;
+$('unassigned').onclick=()=>select(anon);
+$('undo').onclick=()=>{
+ if(!prior)return;
+ active=prior.a;logs.pop();if(!active.paused)active.n+=elapsed-prior.at;prior=null;
+ text('tip','전환을 취소했어요. ‘'+active.name+'’ 기록을 복구했어요.');draw()
+};
+$('saved').onclick=()=>{report();edit(logs.length-1)};
+$('report').onclick=report;$('settings').onclick=()=>screenFor('설정');$('back').onclick=()=>{screenFor();draw()};
+$('reveal').onchange=displayTimes;
+$('move').onclick=()=>{logs[editIndex].name=$('dest').value;prior=null;savedUntil=0;report();text('tip','기록을 옮겼어요. 오늘 누적은 변하지 않아요.')};
+$('discard').onclick=()=>{$('editArea').hidden=true};
+$('add').onclick=()=>{$('create').hidden=false;text('message','');$('project').focus()};
+$('only').onclick=()=>add(false);$('cancel').onclick=()=>{$('create').hidden=true};
+$('create').onsubmit=e=>{e.preventDefault();add(true)};
+$('reset').onclick=reset;
+$('jump').onclick=()=>{advance(300);text('tip',active&&!active.paused?'5분을 더했어요. 이번 몰입과 오늘 누적을 비교해 보세요.':'시계만 5분 흘렀어요. 몰입 시간은 늘지 않았어요.')};
+$('sleep').onclick=()=>{
+ if(!active||active.paused)return;prior=null;active.paused=true;active.sleep=true;advance(300);panel(true);draw();
+ text('tip','맥이 5분간 잠들었다고 가정했어요. ‘계속하기’를 눌러야 다시 기록해요.')
+};
+document.addEventListener('click',e=>{
+ if(startTime===null)startTime=performance.now();else pulse();
+ if(!e.target.closest('#panel,#status,.tools')&&!$('panel').hidden)panel(false)
+},true);
+document.addEventListener('keydown',e=>{
+ if(e.isComposing)return;
+ if(e.key==='Escape'){if(!$('create').hidden)$('create').hidden=true;else if(!$('other').hidden)screenFor();else panel(false)}
+ if($('panel').hidden||$('home').hidden||!$('create').hidden)return;
+ if(e.key==='ArrowUp'||e.key==='ArrowDown'){
+  e.preventDefault();const rows=[...$('rows').children];let i=rows.indexOf(document.activeElement);
+  rows[i<0?0:(i+(e.key==='ArrowUp'?-1:1)+rows.length)%rows.length].focus()
+ }
+});
+reset();setInterval(pulse,250);
+</script>
+</body>
+</html>

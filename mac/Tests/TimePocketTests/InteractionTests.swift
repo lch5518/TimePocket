@@ -1,0 +1,78 @@
+import XCTest
+@testable import TimePocket
+
+final class InteractionTests: XCTestCase {
+    func testRowDropCoordinatesAndTimerIsolation() throws {
+        var l = Ledger()
+        for i in 0..<20 { try l.saveProject("프로젝트 \(i)") }
+        let selected = l.visible[0].id
+        try l.select(selected,at:Date())
+        let original = l.current
+        for i in 0..<10 {
+            let a = i.isMultiple(of:2) ? 19 : 0
+            let b = i.isMultiple(of:2) ? 0 : 19
+            let moved = l.visible[a]
+            let offset = try XCTUnwrap(RowDrop.offset(from:a,to:CGPoint(x:120,y:b*40+18),count:20))
+            l.reorder(IndexSet(integer:a),to:offset)
+            XCTAssertEqual(l.visible[b],moved)
+            XCTAssertEqual(l.current,original)
+            XCTAssertTrue(l.history.isEmpty)
+        }
+        for point in [CGPoint(x:-1,y:70), CGPoint(x:316,y:40), CGPoint(x:200,y:-1), CGPoint(x:2,y:800), CGPoint(x:3,y:0)] {
+            XCTAssertNil(RowDrop.offset(from:0,to:point,count:20))
+        }
+    }
+
+    func testReassignmentPreservesTime() async throws {
+        try await MainActor.run {
+            let db = try Database(url:nil)
+            var l = Ledger()
+            let a = try l.saveProject("개발")
+            let b = try l.saveProject("문서")
+            let now = Date()
+            try l.select(a,at:now.addingTimeInterval(-150))
+            try l.finish(at:now.addingTimeInterval(-30))
+            try db.save(l)
+            let store = try FocusStore(db)
+            var s = l.history[0]
+            s.project = b
+            s.note = "문서 작성"
+            try store.replace(s)
+            let result = try db.load()
+            let t = Totals(result.sessions,now:now,range:Period.all.range(now))
+            XCTAssertEqual(t.seconds,120,accuracy:0.001)
+            XCTAssertEqual(t.byProject[b],120)
+            XCTAssertNil(t.byProject[a])
+            s.spans[0].end = now.addingTimeInterval(600)
+            XCTAssertThrowsError(try store.replace(s))
+            XCTAssertEqual(store.ledger,result)
+        }
+    }
+
+    func testFailedSwitchKeepsPublishedTimer() async throws {
+        try await MainActor.run {
+            let db = try Database(url:nil)
+            let store = try FocusStore(db)
+            try store.select(nil,newName:"개발")
+            let previous = store.ledger
+            try db.exec("CREATE TRIGGER disk_error BEFORE INSERT ON sessions BEGIN SELECT RAISE(ABORT, 'no space'); END;")
+            XCTAssertThrowsError(try store.select(nil,newName:"회의"))
+            XCTAssertEqual(store.ledger, previous)
+            XCTAssertNil(store.pending)
+            XCTAssertEqual(try db.load(), previous)
+        }
+    }
+
+    func testShortcutBindingSurvivesBackupAndNameChange() throws {
+        var l = Ledger()
+        let a = try l.saveProject("A")
+        let b = try l.saveProject("B")
+        let key = Shortcut(code:18,flags:4608,label:"⌃⇧1")
+        l.shortcuts[a.uuidString] = key
+        try l.saveProject("X",id:a)
+        l.reorder([0],to:2)
+        XCTAssertEqual(try Backup.parse(Backup.export(l)).shortcuts[a.uuidString],key)
+        l.shortcuts[b.uuidString] = key
+        XCTAssertThrowsError(try Backup.export(l))
+    }
+}

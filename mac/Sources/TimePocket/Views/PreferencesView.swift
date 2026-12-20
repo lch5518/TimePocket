@@ -1,0 +1,249 @@
+import SwiftUI
+import ServiceManagement
+import UniformTypeIdentifiers
+
+struct PreferencesView: View {
+    @ObservedObject var store: FocusStore
+    @State private var tab: Int
+    @State private var editing: Project?
+    @State private var name = ""
+    @State private var problem: String?
+    @State private var imported: Ledger?
+    @State private var backupDone = false
+    @State private var login = SMAppService.mainApp.status
+    @Environment(\.controlActiveState) private var activity
+
+    init(store: FocusStore, project: UUID?) {
+        self.store = store
+        _tab = State(initialValue:project == nil ? 0 : 1)
+        let p = store.ledger.projects.first { $0.id == project }
+        _editing = State(initialValue:p)
+        _name = State(initialValue:p?.name ?? "")
+    }
+    var body: some View {
+        TabView(selection:$tab) {
+            general.tabItem { Label(L10n.general,systemImage:"gearshape") }.tag(0)
+            pomodoro.tabItem { Label(L10n.pomodoro,systemImage:"timer") }.tag(4)
+            projects.tabItem { Label(L10n.projects,systemImage:"folder") }.tag(1)
+            shortcuts.tabItem { Label(L10n.shortcuts,systemImage:"keyboard") }.tag(2)
+            files.tabItem { Label(L10n.data,systemImage:"externaldrive") }.tag(3)
+        }.padding(16)
+        .frame(minWidth:500,idealWidth:580,minHeight:420,idealHeight:520)
+        .onChange(of:activity) { _,_ in login = SMAppService.mainApp.status }
+        .alert(L10n.settingsFailure,isPresented: Binding(get:{ problem != nil },set:{ if !$0 { problem=nil } })) {
+            Button(L10n.ok) {}
+        } message: { Text(problem ?? "") }
+        .alert(L10n.backupSuccess,isPresented:$backupDone) { Button(L10n.ok) {} }
+        .alert(L10n.restoreConfirm,isPresented:Binding(get:{ imported != nil },set:{ if !$0 { imported = nil } }),presenting:imported) { data in
+            Button(L10n.cancel,role:.cancel) {}
+            Button(L10n.replace,role:.destructive) {
+                attempt {
+                    guard !store.ledger.timerInUse else { throw Problem(L10n.finishFirst) }
+                    try store.commit(data)
+                    editing = nil; name = ""
+                }
+            }
+        } message: { data in
+            Text(store.language.backupSummary(old: store.ledger, new: data))
+        }
+    }
+    private func attempt(_ action: () throws -> Void) {
+        do { try action() } catch { problem = error.localizedDescription }
+    }
+
+    private var general: some View {
+        Form {
+            Section {
+                Picker(L10n.language, selection:$store.language) {
+                    ForEach(AppLanguage.allCases) { language in
+                        Text(verbatim:language.displayName).tag(language)
+                    }
+                }
+                .pickerStyle(.menu)
+                .accessibilityIdentifier("preferences.language")
+            }
+            Section(L10n.menuBar) {
+                Toggle(L10n.iconOnly, isOn:$store.iconOnly)
+                Text(L10n.iconOnlyHint).foregroundStyle(.secondary)
+                Toggle(L10n.showName,isOn:Binding(get:{ store.ledger.showName }, set:{ flag in
+                    attempt { try store.change { $0.showName = flag } }
+                })).disabled(store.iconOnly)
+                if store.ledger.showName && !store.iconOnly { Text(L10n.nameHint).foregroundStyle(.secondary) }
+                Toggle(L10n.atLogin,isOn: Binding(get:{ login == .enabled || login == .requiresApproval },set:{ enabled in
+                    attempt {
+                        if enabled { try SMAppService.mainApp.register() }
+                        else { try SMAppService.mainApp.unregister() }
+                    }
+                    login = SMAppService.mainApp.status
+                }))
+                if login == .requiresApproval {
+                    Button(L10n.loginHelp) { SMAppService.openSystemSettingsLoginItems() }
+                }
+            }
+            Section(L10n.focus) {
+                LabeledContent(L10n.sleep,value:L10n.autoPause)
+                LabeledContent(L10n.lock,value:L10n.keepTiming)
+                LabeledContent(L10n.undoSwitch,value:L10n.withinTen)
+            }
+            Section {
+                LabeledContent("Time Pocket for Mac",value:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "1.1.2")
+                Button(L10n.quit) { NSApp.terminate(nil) }
+            } footer: { Text(L10n.quitHint) }
+        }.formStyle(.grouped)
+    }
+
+    private var pomodoro: some View {
+        let busy = store.ledger.plan.enabled && store.ledger.timerInUse
+        return Form {
+            Section {
+                durationRow(L10n.focus, \.focusMinutes, 1...120)
+                durationRow(L10n.shortBreak, \.shortMinutes, 1...60)
+                durationRow(L10n.longBreak, \.longMinutes, 1...90)
+                durationRow(L10n.longEvery, \.rounds, 2...8, unit:L10n.roundUnit)
+            } header: { Text(L10n.pomodoro) } footer: {
+                Text(busy ? L10n.adjustLater : L10n.pomoHint)
+            }.disabled(busy)
+            Section {
+                Toggle(L10n.sound, isOn:Binding(get:{ store.ledger.plan.sound },set:{ flag in
+                    attempt { try store.change { $0.plan.sound = flag } }
+                }))
+            }
+        }.formStyle(.grouped)
+    }
+
+    private func durationRow(_ label: String, _ key: WritableKeyPath<Pomodoro, Int>,
+                             _ range: ClosedRange<Int>, unit: String = L10n.minuteUnit) -> some View {
+        let value = Binding<Int>(get:{ store.ledger.plan[keyPath:key] }, set:{ n in
+            let n = max(range.lowerBound, min(n, range.upperBound))
+            guard n != store.ledger.plan[keyPath:key] else { return }
+            attempt {
+                try store.change {
+                    guard !$0.plan.enabled || !$0.timerInUse else { throw Problem(L10n.adjustLater) }
+                    $0.plan[keyPath:key] = n
+                }
+            }
+        })
+        return HStack {
+            Text(label)
+            Spacer()
+            TextField(label, value:value, format:.number.grouping(.never))
+                .labelsHidden().multilineTextAlignment(.trailing).monospacedDigit()
+                .textFieldStyle(.roundedBorder).frame(width:52).accessibilityLabel(label)
+            Text(unit).foregroundStyle(.secondary).frame(width:48,alignment:.leading)
+            Stepper(label, value:value, in:range).labelsHidden().accessibilityLabel(label)
+                .accessibilityValue(String(value.wrappedValue) + " " + unit)
+        }
+    }
+
+    private var projects: some View {
+        Form {
+            Section(editing == nil ? L10n.newProject : L10n.editProject) {
+                HStack {
+                    TextField(L10n.name,text:$name).textFieldStyle(.roundedBorder).onSubmit(saveName)
+                    if editing != nil { Button(L10n.cancel) { editing = nil; name = "" } }
+                    Button(editing == nil ? L10n.add : L10n.save,action:saveName).disabled(name.isEmpty)
+                }
+                if let editing { keyRow(editing.name,editing.id.uuidString) }
+            }
+            Section(L10n.order) {
+                if store.ledger.visible.isEmpty { Text(L10n.projectHint).foregroundStyle(.secondary) }
+                ForEach(store.ledger.visible) { p in
+                    HStack(spacing:10) {
+                        Text(p.name).lineLimit(1).help(p.name)
+                        Spacer()
+                        Button { move(p, -1) } label: { Image(systemName:"chevron.up") }.disabled(p.id == store.ledger.visible.first?.id).help(L10n.up)
+                        Button { move(p, 1) } label: { Image(systemName:"chevron.down") }.disabled(p.id == store.ledger.visible.last?.id).help(L10n.down)
+                        Button(L10n.edit) { editing = p; name = p.name }
+                        Button(L10n.archive) { archive(p) }.disabled(p.id == store.ledger.current?.project || p.id == store.ledger.plan.rest?.project)
+                    }.buttonStyle(.borderless)
+                }
+            }
+            if store.ledger.projects.contains(where:\.archived) {
+                Section(L10n.archived) {
+                    ForEach(store.ledger.projects.filter(\.archived)) { p in
+                        LabeledContent(p.name) { Button(L10n.restore) { archive(p) } }
+                    }
+                }
+            }
+        }.formStyle(.grouped)
+    }
+
+    private func saveName() {
+        attempt {
+            try store.change { _ = try $0.saveProject(name,id:editing?.id) }
+            editing = nil; name = ""
+        }
+    }
+    private func archive(_ p: Project) {
+        attempt {
+            try store.change { try $0.archive(p.id) }
+            if editing?.id == p.id { editing = nil; name = "" }
+        }
+    }
+    private func move(_ p: Project, _ delta: Int) {
+        guard let i = store.ledger.visible.firstIndex(of:p) else { return }
+        attempt { try store.change { $0.reorder(IndexSet(integer:i),to:i+(delta < 0 ? -1:2)) } }
+    }
+    private var shortcuts: some View {
+        Form {
+            Section {
+                keyRow(L10n.togglePanel,"panel")
+                keyRow(L10n.toggleTimer,"pause")
+                keyRow(L10n.finish,"end")
+            } header: { Text(L10n.globalKeys) } footer: {
+                Text(L10n.shortcutHelp)
+            }
+            Section(L10n.switchKeys) {
+                ForEach(store.ledger.visible) { p in keyRow(p.name,p.id.uuidString) }
+                if store.ledger.visible.isEmpty { Text(L10n.noProjects).foregroundStyle(.secondary) }
+            }
+        }.formStyle(.grouped)
+    }
+    private func keyRow(_ label: String, _ id: String) -> some View {
+        HStack {
+            Text(label).lineLimit(1).help(label)
+            Spacer()
+            ShortcutField(value:store.ledger.shortcuts[id]) { key in
+                attempt {
+                    guard !store.ledger.shortcuts.contains(where: { $0.key != id && $0.value.flags == key.flags && $0.value.code == key.code }) else {
+                        throw Problem(L10n.keyInUse)
+                    }
+                    try store.change { $0.shortcuts[id] = key }
+                }
+            }.frame(width:125,height:26)
+            if store.ledger.shortcuts[id] != nil {
+                Button { attempt { try store.change { $0.shortcuts[id] = nil } } } label: { Image(systemName:"xmark.circle.fill") }
+                    .buttonStyle(.plain).foregroundStyle(.secondary).help(L10n.clearShortcut)
+            }
+        }
+    }
+    private var files: some View {
+        Form {
+            Section(L10n.localData) {
+                LabeledContent(L10n.projects,value:store.language.choose(String(store.ledger.projects.count), "\(store.ledger.projects.count)개"))
+                LabeledContent(L10n.completed,value:store.language.choose(String(store.ledger.history.count), "\(store.ledger.history.count)건"))
+                Text(L10n.noSync).foregroundStyle(.secondary)
+            }
+            Section {
+                Button(L10n.exportBackup,action:export)
+                Button(L10n.restoreBackup,action:restore)
+            } header: { Text(L10n.manualBackup) } footer: {
+                Text(store.ledger.timerInUse ? L10n.backupBusy : L10n.backupHint)
+            }.disabled(store.ledger.timerInUse)
+        }.formStyle(.grouped)
+    }
+    private func export() {
+        let p = NSSavePanel()
+        p.nameFieldStringValue = "TimePocket-Mac-\(Date.now.ISO8601Format().prefix(10)).json"
+        p.allowedContentTypes = [.json]
+        if p.runModal() == .OK, let url = p.url {
+            attempt { try Backup.export(store.ledger).write(to:url,options:.atomic); backupDone = true }
+        }
+    }
+    private func restore() {
+        let p = NSOpenPanel()
+        p.allowedContentTypes = [.json]
+        p.allowsMultipleSelection = false
+        if p.runModal() == .OK, let url = p.url { attempt { imported = try Backup.parse(Data(contentsOf:url)) } }
+    }
+}
