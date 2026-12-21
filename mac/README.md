@@ -1,6 +1,14 @@
 # Time Pocket for Mac 1.2.0
 
-Time Pocket runs in the menu bar on Apple Silicon Macs with macOS 14 or later. SwiftUI renders the views. AppKit manages the status item, popover and focus. The app works without an account or server and stores its data separately from the mobile app.
+Time Pocket runs in the menu bar on Apple Silicon Macs with macOS 14 or later. It works offline without an account and stores its data separately from the mobile app.
+
+## Install the Mac preview
+
+[Download 1.2.0 Preview 2 (DMG)](https://github.com/lch5518/TimePocket/releases/download/mac-v1.2.0-preview.2/TimePocket-1.2.0-preview.2-arm64.dmg) · [Installation guide](../README.md#install-on-mac) · [SHA-256 checksum](https://github.com/lch5518/TimePocket/releases/download/mac-v1.2.0-preview.2/TimePocket-1.2.0-preview.2-arm64.dmg.sha256)
+
+Apple has not notarized this preview. If macOS blocks it, [build the same version from source](../README.md#build-the-mac-app-from-source). If you already use Time Pocket, [back up your records](#protect-your-records) before replacing the app.
+
+To verify the download, save the DMG and checksum in the same folder. In that folder, run `shasum -a 256 -c TimePocket-1.2.0-preview.2-arm64.dmg.sha256` and check that the result says `OK`.
 
 ## Build and run
 
@@ -19,7 +27,7 @@ The package command builds and verifies a locally signed app. It does not provid
 - To try sample projects without writing real records, close the regular instance to avoid shortcut conflicts. Run `./script/build_and_run.sh --package` for a debug build, then `open -n "dist/Time Pocket.app" --args --preview-session`.
 - The Finder icon and menu bar share the flame shape. Run `./script/generate_icon.sh` to regenerate the app icon from `script/icon.swift`.
 
-For local DMG packaging, private previews and signed GitHub releases, see the [Mac release guide](RELEASING.md).
+For local DMG packaging and signed GitHub releases, see the [Mac release guide](RELEASING.md). While the repository is public, the workflow rejects new preview tags before building. Existing downloads remain available.
 
 ## Start your first session
 
@@ -84,15 +92,15 @@ Click the chart button or press Command-1 in the app. **History → Summary** op
 
 ## Protect your records
 
-SQLite lives at `~/Library/Application Support/TimePocket/TimePocket.sqlite`. A state transition and its record updates share one transaction. During focus the app refreshes the last confirmed time about once a minute.
+Finish all timers and breaks before exporting or restoring JSON in **Settings → Data**. Backups contain unencrypted notes. Restore replaces local records and preferences, so export the current data first. The system login setting is excluded from restore.
 
 **Before downgrading**, keep a v1 backup made before the first overlap. Version 1.2.0 reads legacy data and JSON backups. Starting multiple timers together or editing sessions on different projects to overlap upgrades storage to v2. Older versions cannot open v2.
 
-Finish all timers and breaks before exporting or restoring JSON in **Settings → Data**. Backups contain unencrypted notes. Restore replaces local records and preferences, so export the current data first. The system login setting is excluded from restore.
+SQLite lives at `~/Library/Application Support/TimePocket/TimePocket.sqlite`. A state transition and its record updates share one transaction. During focus the app refreshes the last confirmed time about once a minute.
 
 ## Design and verification
 
-The app uses system type, SF Symbols, native controls and the fifth [menu icon concept](Design/TimePocket-Menu-Icons.html). See [Apple Design Resources](https://developer.apple.com/design/resources/) and [Adopting Liquid Glass](https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass).
+SwiftUI renders the views. AppKit manages the status item, popover and focus. The app uses system type, SF Symbols, native controls and the fifth [menu icon concept](Design/TimePocket-Menu-Icons.html). See [Apple Design Resources](https://developer.apple.com/design/resources/) and [Adopting Liquid Glass](https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass).
 
 On macOS 26 and later, timer controls, navigation and period controls use Liquid Glass when built with Swift 6.2+ and the macOS 26+ SDK. The packaging script checks the linked SDK. Timers and project lists stay visually simple. Reduce Transparency and Increase Contrast add opaque surfaces and borders. macOS 14 and 15 use standard buttons and tabbed settings. Light and dark appearances follow the system.
 

@@ -24,9 +24,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/lch5518/TimePocket/releases/download/mac-v1.2.0-preview.2/TimePocket-1.2.0-preview.2-arm64.dmg"><img src="docs/images/download-mac.svg" alt="Download the private Mac preview DMG" width="278" height="46"></a><br>
-  Apple Silicon · macOS 14+ · <a href="https://github.com/lch5518/TimePocket/releases/tag/mac-v1.2.0-preview.2">Release notes and checksum</a><br>
-  <sub>Requires repository access. This test build is not notarized by Apple and macOS may block it.</sub>
+  <a href="https://github.com/lch5518/TimePocket/releases/download/mac-v1.2.0-preview.2/TimePocket-1.2.0-preview.2-arm64.dmg"><img src="docs/images/download-mac.svg" alt="Download Time Pocket for Mac 1.2.0 Preview 2 (DMG)" width="278" height="46"></a><br>
+  <strong>1.2.0 Preview 2</strong> · Apple Silicon · macOS 14+ · 1.3 MB<br>
+  Apple has not notarized this preview. macOS may block it from opening.<br>
+  <a href="#install-on-mac">Installation guide</a> &nbsp;·&nbsp;
+  <a href="https://github.com/lch5518/TimePocket/releases/download/mac-v1.2.0-preview.2/TimePocket-1.2.0-preview.2-arm64.dmg.sha256">SHA-256 checksum</a> &nbsp;·&nbsp;
+  <a href="#build-the-mac-app-from-source">Build from source</a>
 </p>
 
 ![The Mac menu bar panel tracks Map Studio and Research in parallel. On iPhone, a focus session shows the current timer above today's total.](docs/images/time-pocket-overview.png)
@@ -43,7 +46,7 @@ Press <kbd>⌘</kbd> <kbd>1</kbd> in Time Pocket to open **Focus History**. Pick
 
 ![Mac Focus History showing 18 hours 29 minutes over 22 sessions, a 26-week heatmap, daily totals, project shares and recent sessions.](docs/images/mac-focus-history.png)
 
-[Mac guide](mac/README.md) · [Build for Mac](#run-on-a-mac)
+[Install on Mac](#install-on-mac) · [Mac guide](mac/README.md)
 
 ## iOS and Android
 
@@ -59,35 +62,38 @@ Tap anywhere on a project card to start. The large clock shows the current sessi
 
 ## Get started
 
-The Mac app supports English and Korean. The mobile app and Safari preview currently use Korean. The Mac views and iPhone simulator screenshots use sample records.
+### Install on Mac
 
-**Install the Mac preview.** If you're upgrading, [back up your records](mac/README.md#protect-your-records) and quit the old copy first. The preview uses the same local database. [Download the DMG](https://github.com/lch5518/TimePocket/releases/download/mac-v1.2.0-preview.2/TimePocket-1.2.0-preview.2-arm64.dmg), open it and drag **Time Pocket** into **Applications**. Launch the app and click the flame in the menu bar.
+The Mac app runs on its own. You only need the DMG and an Apple Silicon Mac running macOS 14 or later.
 
-**Build from source.** If macOS blocks the preview, or you want to run the mobile app, clone the development branch and run your platform's commands from the repository root.
+**Upgrading?** The preview uses your existing records. Finish all timers and breaks, [export a backup](mac/README.md#protect-your-records) in **Settings → Data**, then quit Time Pocket.
+
+1. [Download the Mac preview](https://github.com/lch5518/TimePocket/releases/download/mac-v1.2.0-preview.2/TimePocket-1.2.0-preview.2-arm64.dmg) and open the DMG.
+2. Drag **Time Pocket** into **Applications**, then launch it from there. Look for the flame in the menu bar. The app has no Dock icon.
+3. In the panel, choose **New Project**, enter a name and press <kbd>Return</kbd> to start your first timer. Click the flame to reopen the panel.
+
+The app starts in English. Switch to Korean in **Settings → General → Language**. If the camera housing hides the flame, reopen Time Pocket to show the panel.
+
+### Build the Mac app from source
+
+If macOS blocks the preview, you can build the same version locally with Xcode developer tools.
 
 ```sh
-git clone --branch dev https://github.com/lch5518/TimePocket.git
-cd TimePocket
-```
-
-### Run on a Mac
-
-Use an Apple Silicon Mac with macOS 14 or later and Xcode developer tools.
-
-```sh
-cd mac
+git clone --depth 1 --branch mac-v1.2.0-preview.2 https://github.com/lch5518/TimePocket.git
+cd TimePocket/mac
 CONFIGURATION=release ./script/build_and_run.sh --package
 open "dist/Time Pocket.app"
 ```
 
-Look for the flame in the menu bar. If the camera housing hides it, reopen the app to bring up the panel. Liquid Glass requires macOS 26 or later and a build with Swift 6.2+ and the macOS 26+ SDK.
+Liquid Glass requires macOS 26 or later and a build with Swift 6.2+ and the macOS 26+ SDK.
 
 ### Run on a phone
 
-Use Node.js 26, npm 11 and a compatible version of Expo Go. Connect your phone and computer to the same trusted Wi-Fi network.
+The mobile app and Safari preview currently use Korean. Use Node.js 26, npm 11 and a compatible version of Expo Go. Connect your phone and computer to the same trusted Wi-Fi network.
 
 ```sh
-cd mobile
+git clone --branch dev https://github.com/lch5518/TimePocket.git TimePocket-mobile
+cd TimePocket-mobile/mobile
 npm ci
 npx expo start --go --lan
 ```
@@ -96,7 +102,7 @@ Scan the QR code with the iPhone Camera app or the scanner in Expo Go on Android
 
 ## Your data
 
-Time Pocket stores projects and sessions in SQLite on each device. **Mac and mobile do not sync.** Safari keeps its own browser storage.
+Time Pocket stores projects and sessions in SQLite on each device. **Mac and mobile do not sync.** Safari keeps its own browser storage. The screenshots above use sample records.
 
 Both apps can export JSON backups. Files are unencrypted, and restoring a backup replaces the local records. See the [Mac backup guide](mac/README.md#protect-your-records) or [mobile storage guide](mobile/README.md#architecture-and-persistence) before restoring.
 
