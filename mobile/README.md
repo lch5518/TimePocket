@@ -1,39 +1,12 @@
-# Time Pocket · MVP 0.2.7
+# Time Pocket for iOS and Android 0.2.7
 
-2026년 12월 20일 · React Native 0.88.2 · Expo 58.1.4 · React 19.3.0 · Expo SQLite
+December 20, 2026 · React Native 0.88.2 · Expo 58.1.4 · React 19.3.0 · Expo SQLite
 
-홈에서 프로젝트 이름을 한 번 눌러 몰입을 시작하고, 기록에서 프로젝트별 사용 시간과 실제 몰입 구간을 확인할 수 있다. 기존 SQLite와 버전 1 백업을 읽을 수 있다. 홈 순서를 변경하면 선택 필드 `homeOrder`를 저장한다. 이 필드가 있는 백업은 0.2.2 이상에서 복원한다. 로그인이나 서버 연결이 필요 없다.
+Tap a project to start a focus session, then review the time spent on it. This app works offline with no login. The current interface is in Korean. This guide gives the English meaning of its controls.
 
-## 사용해 보기
+## Set up a development environment
 
-1. 처음에는 **새 프로젝트**에서 이름을 적고 **만들고 시작**을 누른다. 다음부터는 홈의 **프로젝트 카드 어디든** 한 번 누르면 그 순간부터 기록한다. 이후에는 **＋ 추가**에서 프로젝트를 만든다. 이름 아래에는 오늘 사용한 시간이 표시된다.
-2. 프로젝트를 **길게 누른 채 원하는 칸으로 끌고 놓으면** 새 순서가 저장된다. **순서 변경**에서 위아래 화살표로 옮겨도 바로 저장된다. 첫 배치는 생성 순서이며 새 프로젝트는 맨 뒤에 추가된다. 보관한 프로젝트는 숨긴다. 보관 해제는 **목록 → 이번 주**에서 한다. **프로젝트 없이 시작**을 누르면 미분류로 기록한다. 활성 프로젝트가 없을 때는 **바로 시작**으로 표시한다.
-3. **몰입 마치기**를 누르면 입력 없이 프로젝트와 몰입 구간을 저장하고 바로 홈을 보여 준다. 4초간 상단에 나타나는 **저장됨**을 누르면 이름이나 메모를 편집할 수 있다. 이후에도 홈 상단의 **기록 → 내역**에서 편집할 수 있다.
-4. **잠시 멈추기 → 계속 몰입하기**로 같은 기록을 이어 간다. 몰입 중 큰 숫자는 **이번 몰입 시간**이다. 그 아래 **오늘 누적**에는 오늘 마친 몰입과 진행 중인 몰입이 초 단위로 합산된다. 왼쪽은 일시정지와 재개, 오른쪽은 종료다. 화면이 좁거나 글자가 크면 위아래로 배치한다. 할 일로 전환했다면 완료 후 **이어서 몰입**을 누른다. 할 일에 쓴 시간은 별도 기록으로 남는다.
-5. 홈 상단의 **기록**에서 하루·한 주·한 달·전체를 바꿔 본다. 각 프로젝트의 사용 비중은 주황색 막대의 길이로 비교한다. 미분류는 회색으로 표시하며 모든 행에서 실제 시간과 비율을 확인할 수 있다. 프로젝트를 열면 실제 구간과 사용 시간이 보인다. 한 주를 선택하면 **이번 주**에서 설정한 목표와 비교할 수 있다. **내역**은 같은 기간의 개별 기록과 수동 입력을 제공한다.
-6. 잘못 분류했을 때는 **기록 → 미분류 또는 기존 프로젝트 → 개별 기록 → 프로젝트 → 저장**을 누른다. 모든 구간이 함께 이동한다. 몰입 중에는 **목록**의 맨 위 기록을 열어 바로잡을 수 있다.
-
-| 프로젝트별 바로 시작 | 순서 변경 | 몰입 중 |
-| --- | --- | --- |
-| ![프로젝트별 시간](qa/v026/ios-home.jpg) | ![순서 변경](qa/v026/ios-order.jpg) | ![이번 몰입과 오늘 누적 시간](qa/v027/ios-focus.jpg) |
-
-| 주간 목표 | 이번 주 기록 | 프로젝트 상세 |
-| --- | --- | --- |
-| ![시간과 분 입력](qa/v026/ios-goal.jpg) | ![프로젝트별 사용 시간](qa/v026/ios-dashboard.jpg) | ![남은 시간과 세부 기록](qa/v026/ios-details.jpg) |
-
-iPhone 시뮬레이터에서 예시 기록으로 캡처했다. [일시정지](qa/v027/ios-pause.jpg), [다시 몰입](qa/v027/ios-resume.jpg), [저장 직후](qa/v026/ios-saved.jpg)도 확인할 수 있다. 예시 기록은 앱에 포함되지 않는다.
-
-## 시간 읽는 법
-
-- 홈의 프로젝트별 시간은 **기록 → 하루**와 같은 기준으로 합산한다. 기록이 없으면 0분, 1분 미만이면 초로 표시한다. 1분 이상이면 시간과 분으로 표시한다. 초 단위 합계는 **기록 → 내역**에서 볼 수 있다.
-- 주간 목표와 할 일의 예상 시간은 시간과 분을 나눠 입력한다. 분 칸에 90을 입력해도 1시간 30분으로 저장한다. 주간 목표는 비우거나 0으로 두면 해제된다.
-- 주간 기록 5시간 30분 중 지도 앱에 쓴 시간이 2시간 45분이면 **전체의 50%**다. 주간 목표가 6시간이면 **목표 달성률은 46%**이고 3시간 15분이 남는다. 표시 비율은 항목별로 반올림하므로 합이 100%와 조금 다를 수 있다.
-- 구간을 설정한 시간대와 주 시작일에 맞게 나눈다. 겹치는 수동 입력은 빈 구간만 반영한다. 예정된 할 일과 휴식 시간은 사용 시간에 더하지 않는다. 진행 중인 구간은 현재 시각까지 계산한다.
-- 생활 시간을 정하면 홈 상단에 연속으로 쓸 수 있는 시간을 표시한다. 생활 시간을 정하지 않았을 때는 프로젝트가 있으면 오늘 몰입 시간을, 없으면 시작 질문을 표시한다. **오늘 할 일**에 마감과 예상 시간을 지정하면 전환 시각을 계산한다. 알림은 선택 사항이고 일정 이름이 잠금 화면에 표시될 수 있다.
-
-## 개발 환경
-
-ZIP을 풀고 `mobile`에서 실행한다. 검증 환경은 Node 26.13.1 및 npm 11.20.0이다. 테스트는 Node의 TypeScript 지원과 내장 SQLite를 사용한다.
+From `mobile/`, use Node.js 26 and npm 11. The verified environment used Node 26.13.1 and npm 11.20.0. Tests use Node's built-in TypeScript and SQLite support.
 
 ```sh
 npm ci
@@ -42,15 +15,13 @@ npm test
 npm start -- --go
 ```
 
-기본 서버는 localhost에서 실행한다. 같은 컴퓨터의 iOS 시뮬레이터에서 호환되는 Expo Go로 연다. 같은 네트워크의 실기기 개발은 `npx expo start --go --lan`으로 시작할 수 있다. 기기 알림과 앱 식별자는 독립 빌드에서 확인한다.
+The default server listens on localhost. Open it in a compatible Expo Go client on an iOS simulator. For a physical device on a trusted LAN, use `npx expo start --go --lan`. See the [iPhone guide](../iphone-preview/README.md) for Safari and Expo Go launchers.
 
-```sh
-npm run export:mobile
-npm run ios
-npm run android
-```
+### Native builds
 
-위 명령은 순서대로 번들 내보내기, iOS 네이티브 개발 빌드, Android 개발 빌드다. iOS는 macOS와 Xcode, CocoaPods가 필요하다. Android는 Android Studio의 JDK, Android SDK와 빌드 도구가 필요하다. 네이티브 프로젝트는 Expo 설정에서 생성한다. 테스트에 사용한 Android ARM64 패키지의 재빌드 절차는 다음과 같다.
+Use `npm run export:mobile` to export iOS and Android bundles. Use `npm run ios` on macOS with Xcode and CocoaPods or `npm run android` with Android Studio, the Android SDK and a JDK. Expo generates native projects. Check app identifiers and device notifications in standalone builds.
+
+For an internal ARM64 Android test package, run these commands from `mobile/`.
 
 ```sh
 npx expo prebuild --platform android --no-install
@@ -58,91 +29,84 @@ cd android
 ./gradlew :app:assembleRelease -PreactNativeArchitectures=arm64-v8a
 ```
 
-`app/build/outputs/apk/release/app-release.apk`가 생성된다. 전달한 APK의 패키지명은 `app.timepocket.mobile`, 최소 API 24, 타깃 API 36이다. Android ARM64 기기용 내부 테스트 파일이며 Expo 기본 템플릿의 디버그 키로 서명했다. 개인 기록을 장기간 저장하기 전 백업을 권장한다. 정식 서명 키로 바꾸면 기존 테스트 앱 위에 업데이트할 수 없으므로 미리 파일을 내보낸다. iOS 식별자와 Android 패키지명은 스토어 등록 전 사용 가능 여부를 확인한다.
+The output is `android/app/build/outputs/apk/release/app-release.apk` relative to `mobile/`. The test build used `app.timepocket.mobile`, minimum API 24, target API 36 and the Expo template's debug signing key. Back up records before changing keys. A package signed with a different key cannot update that installation in place. Verify identifier availability before store registration.
 
-## 구현과 계산
+## Try a session
 
-| 위치 | 역할 |
+1. In **New project**, enter a name and choose **Create and start**. Later, use **Add** to create projects. Tap any part of a home card to start immediately. The time below its name is today's usage.
+2. Long-press and drag a project, or use the arrows in **Reorder**. The new order saves immediately. Projects initially follow creation order and new ones appear last. Restore archived projects under **List → This week**. **Start without a project** creates an unassigned session. It appears as **Quick start** when no projects are active.
+3. **Pause** and **Resume** keep the same session. The large clock shows this session. The smaller clock below combines today's earlier focus with the running session and updates every second. Controls stack on narrow screens or with large text. If you switch to a task, finish it and choose **Resume focus**. Task time is recorded separately.
+4. **Finish focus** saves the project and intervals immediately. Tap **Saved** within four seconds to edit the title or note. Later, use **Records → History**.
+5. In **Records**, switch between day, week, month and all time. Orange bars show project shares, gray shows unassigned time and each row includes its duration and percentage. Open a project to inspect intervals. Weekly views compare usage with the goal set in **This week**. **History** lists entries for the same period and supports manual entry.
+6. To correct a project, open **Records → Project or Unassigned → Entry → Project**, then save. All intervals move together. During focus, edit the current entry at the top of **List**.
+
+| Start from Home | Reorder projects | Session and daily clocks |
+| --- | --- | --- |
+| ![Project cards with daily time](qa/v026/ios-home.jpg) | ![Reorder arrows](qa/v026/ios-order.jpg) | ![Current and cumulative time](qa/v027/ios-focus.jpg) |
+
+| Weekly goal | Weekly dashboard | Project details |
+| --- | --- | --- |
+| ![Hours and minutes](qa/v026/ios-goal.jpg) | ![Usage by project](qa/v026/ios-dashboard.jpg) | ![Remaining time and intervals](qa/v026/ios-details.jpg) |
+
+These iPhone simulator captures use fictional data, which is excluded from the app. Additional examples show [pause](qa/v027/ios-pause.jpg), [resume](qa/v027/ios-resume.jpg) and [saved](qa/v026/ios-saved.jpg) states.
+
+## Understand the numbers
+
+- Home uses the same daily boundaries as Records. Zero displays as zero minutes. Durations below a minute display in seconds, then switch to hours and minutes. History shows total seconds.
+- Each new focus session starts at zero, even for the same project. Today's total resets at midnight in the selected time zone. It includes manual and unassigned focus. Both clocks exclude pauses and separate tasks. Records also counts completed task time, so its total can be higher.
+- Enter goals and task estimates in hours and minutes. Entering 90 minutes saves 1 hour 30 minutes. Leave a weekly goal blank or set it to zero to remove it.
+- If a map project uses 2 h 45 min of a 5 h 30 min week, its share is **50%**. Against a 6-hour goal, it is **46% complete** with 3 h 15 min left. Individual percentages are rounded and may not add to 100%.
+- The configured time zone and week start define reporting periods. Count ongoing work through the current time and accept only uncovered portions of manual entries. Planned tasks and breaks contribute no work time.
+
+## Planning and reminders
+
+Set waking and sleeping hours to see the next uninterrupted free block on Home. Before setup, Home shows today's focus if you have projects or a start prompt otherwise. List also shows today's remaining free time.
+
+Overlapping sleep, travel and fixed commitments are combined. The planner works backward from the latest deadlines and gives priority items precedence on ties. Use a fixed appointment for work that cannot be split. Weekly goals do not consume today's free time. Unfinished tasks remain in the original period and do not roll forward automatically.
+
+Without a daily routine, midnight is the temporary boundary. A bedtime after midnight still belongs to the activity day from one wake-up to the next. Reporting splits intervals at local midnight and preserves their actual lengths when the time zone changes.
+
+Set a deadline and estimate under **Today's tasks** to calculate when to switch. Optional local notifications can show task names on the lock screen. The app plans the current activity day and seven more days, groups simultaneous reminders and schedules up to 48. It refreshes on foregrounding, schedule or settings changes and a new activity day. Home suggests switches while open. The OS handles background alerts. Prolonged inactivity, force-stopping and battery restrictions can delay or suppress them.
+
+## Architecture and persistence
+
+| Source | Responsibility |
 | --- | --- |
-| `App.tsx` | 화면 이동, 앱 복귀 시 시각 갱신, 시스템 동작 줄이기, 알림 재예약 |
-| `src/clock.ts`, `src/plan.ts` | 현지 날짜 및 활동일, 반복 일정, 마감 역산, 주간 여유 시간과 프로젝트 집계 |
-| `src/actions.ts`, `src/data.ts` | 시작·일시정지·전환·완료·복귀, 중복 구간 제거, 저장 및 복원 검증 |
-| `src/Home.tsx`, `src/Flame.tsx`, `src/ui.tsx` | 홈, 불꽃, 입력 및 접근성 공통 요소 |
-| `src/Today.tsx`, `src/Week.tsx`, `src/Records.tsx` | 오늘 일정과 영향 확인, 주간 목표·다짐·테마·아이디어, 기록과 미완료 항목 |
-| `src/projects.ts`, `src/ProjectStarts.tsx` | 이름 검증, 홈의 프로젝트별 바로 시작 버튼과 새 프로젝트 생성 |
-| `src/projectGrid.ts`, `src/useProjectDrag.ts` | 터치와 드래그 구분, 행별 크기 반영, 배치 미리보기와 가장자리 스크롤 |
-| `src/usage.ts`, `src/Dashboard.tsx` | 기간 집계, 목표와 비중, 프로젝트 상세, 내역과 필터 |
-| `src/Settings.tsx`, `src/alerts.ts` | 생활 시간, 권한, 로컬 알림, 백업, 데이터 삭제, 도움말 |
+| `App.tsx` | Navigation, foreground refresh, reduced motion and reminder scheduling |
+| `src/clock.ts`, `src/plan.ts` | Calendar boundaries, recurring schedules, deadline planning, weekly capacity and totals |
+| `src/actions.ts`, `src/data.ts` | Session transitions, recovery, overlap checks, persistence and restore validation |
+| `src/Home.tsx`, `src/Flame.tsx`, `src/ui.tsx` | Home, flame, inputs and accessible shared controls |
+| `src/Today.tsx`, `src/Week.tsx`, `src/Records.tsx` | Schedule impact, goals, commitments, themes, ideas, history and unfinished work |
+| `src/projects.ts`, `src/ProjectStarts.tsx` | Name validation, creation and one-tap starts |
+| `src/projectGrid.ts`, `src/useProjectDrag.ts` | Tap and drag recognition, row sizing, placement previews and edge scrolling |
+| `src/usage.ts`, `src/Dashboard.tsx` | Periods, goals, shares, details, history and filtering |
+| `src/Settings.tsx`, `src/alerts.ts` | Routine, permissions, local alerts, backups, deletion and help |
 
-- 모든 구간은 초 단위의 시작·종료 시각으로 저장한다. 백그라운드에서 매초 쓰지 않는다. 앱이 다시 열리면 진행 구간의 실제 경과 시간을 계산한다.
-- 수면, 고정 일정, 이동 시간을 합쳐 겹침을 제거한다. 비어 있는 구간에 늦은 마감부터 거꾸로 배정한다. 같은 마감이면 우선 항목을 먼저 수행한다. 분할 불가능한 일은 고정 일정으로 입력한다.
-- 홈에는 지금부터 연속으로 쓸 수 있는 시간을 표시한다. 목록에는 오늘 남은 여유 시간도 표시한다. 주간 목표는 오늘 여유 시간에서 빼지 않는다. 미완료 작업은 다음 날로 자동 이월하지 않는다. 기록에서 해당 기간을 고르면 다시 볼 수 있다.
-- 생활 시간을 입력하기 전에는 자정을 임시 계산 경계로 둔다. 취침이 자정 이후라면 기상부터 다음 기상 전까지를 한 활동일로 본다. 기록 집계는 선택한 시간대의 자정에 구간을 나누며 시간대 변경 시 실제 기록 길이는 유지한다.
-- 단일 SQLite 행에 버전 1 상태를 저장한다. 스키마, 구간 겹침과 참조를 검증하고 리비전이 일치할 때만 갱신한다. 한도는 UTF-8 15MB다. 기록이 많아지면 저장과 집계 비용이 커지므로 장기 사용 전 구간 테이블 분리와 대량 데이터 측정이 필요하다.
-- 백업은 암호화되지 않은 JSON이다. Android는 사용자가 고른 폴더에 저장하고 재확인한다. iOS는 시스템 공유 시트에서 파일에 저장한다. 복원 시 요약을 확인하면 기기 기록 전체를 교체한다. 앱 데이터 삭제 시 외부에 저장한 파일은 남는다.
-- 알림은 현재 활동일과 다음 7일을 계산해 같은 시각은 하나로 합치고 최대 48개까지 예약한다. 앱 복귀, 일정·설정 변경, 활동일 전환 시 갱신한다. 오랫동안 앱을 열지 않으면 이후 알림이 비어 있을 수 있다. 화면을 보고 있을 때는 홈에서 전환을 제안하고, 백그라운드에서는 운영체제의 예약 알림을 사용한다. 앱 강제 중지나 운영체제의 배터리 정책에 따라 늦거나 생략될 수 있다.
+Intervals store start and end times to the second. The app calculates elapsed time on return without per-second background writes. A single SQLite row holds version 1 state. Writes validate schema, references, overlaps and matching revisions. The UTF-8 limit is 15 MB. Measure performance with large histories and consider separate interval tables before long-term scaling.
 
+Existing SQLite data and v1 JSON backups remain readable. Reordering adds the optional `homeOrder` field. Restore backups containing this field with version 0.2.2 or later.
 
-## 0.2.7 몰입 중 시간 표시
+**Backups are unencrypted.** Android writes to a selected folder and verifies the file. On iOS, save to Files from the share sheet. Confirming the restore summary replaces all local records. Clearing app data leaves external backup files intact.
 
-- 이번 몰입 시간은 같은 프로젝트라도 새로 시작할 때마다 0부터 센다. 오늘 누적 시간은 설정한 시간대의 자정에만 새로 시작한다. 두 시간 모두 일시정지와 별도 할 일에 쓴 시간을 제외한다.
-- iPhone 18 Pro 시뮬레이터에서 25분의 예시 기록을 넣고 새 몰입을 시작했다. 8초에 멈추자 두 시간은 00:00:08과 00:25:08로 유지됐다. 재개 후 00:00:10과 00:25:10으로 함께 늘어났다.
-- 같은 프로젝트 재시작과 자정을 넘긴 몰입을 포함한 자동 테스트 49개, 타입 검사, Expo iOS 및 Android 번들 생성을 통과했다. 실기기 검증은 남아 있다.
+## Verification history
 
-## 0.2.6 시간 표시와 프로젝트 시작 검증
+The following results were recorded during development. All listed versions passed type checking and Expo exports for both platforms. Browser and simulator checks used sample data.
 
-- 320 × 580의 브라우저 화면에서 프로젝트 카드 오른쪽 여백을 한 번 눌러 몰입을 시작했다. 5초 뒤 종료하자 오늘 누적 시간이 03:10:05로 바뀌고 카드에 5초가 표시됐다.
-- 주간 목표를 3시간 30분으로 바꾸자 2시간 45분을 사용한 프로젝트에 45분이 남았다. 할 일의 예상 시간에 90분을 입력하고 다시 열어 1시간 30분으로 복원되는 것을 확인했다.
-- iPhone 18 Pro 시뮬레이터의 Expo Go에서 시작, 일시정지, 재개, 종료, 목표 수정, 순서 변경과 대시보드를 확인했다. 시뮬레이터에서는 메모리 데이터베이스에 테스트 기록을 넣었다. 오프라인 Expo Go 실행 목록의 아이콘 경고가 있었으며 실기기 검증은 남아 있다.
-- 자동 테스트 47개, 타입 검사, Expo iOS 및 Android 번들 생성을 통과했다. 저장 구조를 유지하며 기존 주간 목표와 일정 입력값을 분 단위로 읽는다.
+| Version | Tests passed | Selected observations |
+| --- | ---: | --- |
+| 0.2.7 | 49 | A session paused at 00:00:08 against 00:25:08 today. After resuming both advanced to 00:00:10 and 00:25:10. Repeated projects and midnight crossings were covered. |
+| 0.2.6 | 47 | At 320 × 580, tapping card whitespace started work. Five seconds later the card showed 5 s and today showed 03:10:05. A 3 h 30 min goal left 45 min after 2 h 45 min. A 90-minute task reopened as 1 h 30 min. Existing minute values stayed compatible. |
+| 0.2.5 | 44 | A smaller flame left 12, 10 and 8 of 17 projects visible at 390 × 730, 375 × 635 and 320 × 560. Text size affects capacity. Pausing and reloading preserved 02:45:06. Tests covered time zones and reassignment. |
+| 0.2.4 | 41 | The text-only logo, orange actions, mint confirmations and warning colors were checked. Corner radii were 9, 12, 16 and 21 for small buttons, fields or projects, cards and sheets. A 2 px inner focus border fixed 5 px overflow. Fields stayed stable with 80-character Korean names and 240-character notes at 320 and 375 px. |
+| 0.2.3 | 41 | Dragging the last of 17 projects to row two persisted across reload. Portrait, landscape, tablet and simulated 250% type were checked. Ten key color pairs reached at least 5.18:1 contrast. |
+| 0.2.2 | 38 | Reordered three projects on the simulator and five in a 375 × 635 browser. Vertical and diagonal drags, restart, pause, finish and optional edits were checked. |
+| 0.2.1 | 34 | One-tap starts and unassigned focus worked with three simulator projects and five cards at 375 × 634 in the browser. |
+| 0.2.0 | 34 | Tested duplicate starts, archiving, schedule changes, failed writes and retries, resume, calendar boundaries, daylight saving, manual overlap and short or empty entries. Both Hermes bundles and an Android ARM64 test APK were built. |
 
-## 0.2.5 홈 화면과 누적 시간 검증
+The initial fixture produced 3 h daily, 5 h 30 min weekly, 9 h 30 min monthly and 13 h overall. Moving 15 minutes left the map project at 3 h and unassigned work at 15 min, preserving the weekly total. The fixture also covered a 200% goal and archived work.
 
-- 불꽃을 요약 오른쪽에 작게 표시해 프로젝트 시작 버튼을 위로 옮겼다. 예시 프로젝트 17개로 브라우저에서 테스트했을 때 390 × 730에서 12개, 375 × 635에서 10개, 320 × 560에서 8개가 스크롤 없이 보였다. 이름 길이와 글자 크기에 따라 개수는 달라진다.
-- 프로젝트별 시간은 기록 화면의 하루 집계와 같은 기준이다. 설정한 시간대에서 오늘 자정 이후의 구간을 합산한다.
-- 오늘 몰입 시간은 프로젝트 없이 시작한 몰입과 수동 몰입 기록을 포함한다. 일시정지와 별도 할 일에 쓴 시간은 제외한다. 별도 할 일도 기록 화면의 전체 사용 시간에는 포함되므로 두 합계가 다를 수 있다.
-- 2시간 45분을 기록한 상태에서 시작하고 6초 후 일시정지했다. 재개와 새로고침 후에도 누적 시계가 02:45:06에서 이어졌다. 자정 경계, 시간대 변경과 기록 재분류를 포함한 자동 테스트 44개, 타입 검사 및 Expo iOS와 Android 번들 생성을 통과했다.
-- iPhone 18 Pro 시뮬레이터의 Expo Go에서 프로젝트 두 개를 만들고 시작, 일시정지, 재개, 종료 후 사용 시간 표시를 확인했다. 오프라인 Expo Go 실행 목록의 아이콘 경고는 재현됐다. 실제 iPhone 및 Android 기기 검증은 남아 있다.
+An Android 17 ARM64 emulator retained 11 sample records across the 0.1.0 to 0.2.0 upgrade. Checks included reassignment, recent projects, cancellation, force-quit recovery and project creation at 160% text size. Expo Go on the iPhone 18 Pro simulator covered Korean names, duplicates, paused relaunch, resume, two intervals totaling 22 seconds, empty periods, goals and ordering. Offline Expo Go sometimes warned about the launcher icon. The app opened and the served asset matched the source.
 
-## 0.2.4 디자인과 입력창 검증
+### Before a store release
 
-- 로고는 글자만 표시한다. 주황색은 조작 버튼, 선택 상태, 사용 시간에 쓴다. 민트색은 저장 완료, 할 일 완료, 주간 목표 달성에 쓴다. 삭제 확인 대화상자는 경고색을 유지한다.
-- 작은 버튼은 모서리 반경 9, 입력창과 프로젝트 버튼은 12, 카드는 16, 하단 시트는 21을 적용한다. 버튼의 터치 영역은 유지한다.
-- 웹 미리보기의 새 프로젝트 화면에서 포커스 선이 입력창 바깥으로 5px 나와 양옆이 잘리는 현상을 확인했다. 공통 입력칸에 테두리 공간을 미리 두고 선택할 때만 안쪽 2px의 색을 바꾼다.
-- 브라우저 너비 375px에서 한글 프로젝트명 80자, 320px에서 기록 이름 80자와 메모 240자를 입력했다. 포커스가 바뀌어도 입력칸의 크기와 페이지 너비가 유지됐다. iPhone 18 Pro 시뮬레이터에서도 한글 입력 중인 화면을 확인했다.
-- 자동 테스트 41개, 타입 검사, Expo iOS와 Android 번들 생성을 통과했다. 오프라인 Expo Go 실행 목록의 아이콘 경고는 재현됐다. 실제 iPhone Safari와 Android 기기 검증은 남아 있다.
-
-## 0.2.3 검증 결과
-
-- 타입 검사와 자동 테스트 41개를 통과했다. Expo로 iOS 및 Android 번들을 내보냈다.
-- iPhone 18 Pro 시뮬레이터의 Expo Go에서 프로젝트 세 개를 만들고 화살표와 길게 누르기로 순서를 변경했다. 앱을 다시 열어 배치를 확인한 뒤 한 번 눌러 시작하고 일시정지, 재개, 종료, 홈에서 기록 열기를 확인했다.
-- 별도 미리보기에서 375 × 635 세로, 812 × 375 가로와 태블릿 너비를 확인했다. 250% 글자 크기를 모의 적용해 긴 이름과 이동 버튼이 겹치지 않는지 확인했다.
-- 프로젝트 17개가 있는 브라우저 화면에서 마지막 카드를 두 번째 줄 오른쪽으로 끌어 옮겼다. 새로고침 후 순서가 유지됐고 해당 카드를 눌러 시작한 기록이 집계됐다.
-- 오프라인 Expo Go에서 실행 목록의 아이콘을 불러올 때 경고가 있었다. 앱 화면은 정상 실행됐고 Metro의 아이콘 원본과 Safari에서 제공한 파일이 일치했다.
-- 주요 글자와 배경 색상 10개 조합의 대비는 최소 5.18 대 1이었다. 실제 iPhone Safari 및 Android 기기의 터치 동작은 별도로 확인해야 한다.
-
-## 0.2.2 검증 결과
-
-- 타입 검사, 자동 테스트 38개, Expo iOS 및 Android 번들 내보내기를 통과했다.
-- iPhone 18 Pro 시뮬레이터에서 프로젝트 3개를 만들었다. ‘영어’를 길게 눌러 첫 칸으로 옮겼고 앱 재실행 뒤에도 순서가 유지됐다. ‘운동’을 첫 칸으로 옮긴 뒤 한 번 눌러 시작하고 ‘몰입 마치기’를 눌러 홈에 저장 결과가 나타나는 것을 확인했다.
-- 375 × 635 크기의 브라우저에서 프로젝트 5개를 세로와 대각선으로 옮겨 새로고침 이후 순서, 시작, 일시정지 후 종료, 바로 종료, 선택적 편집과 시간 집계를 확인했다. 실제 iPhone Safari의 터치 동작은 별도 확인이 필요하다.
-
-## 0.2.1 검증 결과
-
-- 타입 검사와 자동 테스트 34개를 통과했다. iOS와 Android용 Expo 번들을 내보냈다.
-- iPhone 18 Pro 시뮬레이터의 Expo Go에서 가상 프로젝트 3개를 만든 뒤 홈의 ‘영어 공부’를 한 번 눌러 해당 프로젝트의 몰입 화면으로 이동했다. 종료 후 버튼 순서와 ‘프로젝트 없이 시작’도 확인했다.
-- iPhone용 미리보기를 375 × 634 크기의 브라우저에서 확인했다. 프로젝트 5개가 모두 보였고 마지막 프로젝트도 한 번에 시작했다. 새로고침, 빠른 일시정지와 종료, 프로젝트별 대시보드에서 사용 기록을 확인했다. 실물 iPhone에서는 별도로 확인해야 한다.
-
-## 0.2.0 검증 결과
-
-| 환경 | 확인한 항목 |
-| --- | --- |
-| Node · TypeScript | 자동 테스트 34개 통과. 중복 시작 및 보관 처리, 일정 도래 시 재계산, SQLite 쓰기 실패와 재시도, 재개와 보상, 자정·주·월 경계, 일광 절약 시간제, 중복 수동 입력, 0초와 짧은 기록을 포함한다. |
-| 기획안의 가상 기록 | 하루 3시간, 한 주 5시간 30분, 한 달 9시간 30분, 전체 13시간. 미분류 15분 이동 후 동네 지도 앱 3시간, 미분류 15분, 총 5시간 30분. 지난주 목표 달성률 200% 표시와 전체 기간의 보관 기록도 확인했다. |
-| Android 17 ARM64 에뮬레이터 | 0.1.0에 가상 기록 11건을 넣고 0.2.0으로 업데이트한 뒤 조회했다. 미분류 이동과 정리 완료, 최근 항목 시작, 선택 취소, 강제 종료 후 복원, 바로 시작을 확인했다. 글자 배율 160%에서 키보드를 연 채 새 프로젝트를 생성하고 상세에서 돌아온 뒤 목록 위치를 확인했다. |
-| iPhone 18 Pro 시뮬레이터 · Expo Go | 한글 이름 생성, 일시정지 후 재실행, 재개·종료, 최근 사용, 같은 이름 안내, 2구간 22초 상세 및 빈 기간을 확인했다. |
-| 패키지 | 양쪽 Hermes 번들 및 Android ARM64 테스트 APK를 생성했다. |
-
-## 출시 전 남은 일
-
-iOS 독립 빌드와 실기기 알림·잠금·저전력·재부팅, VoiceOver와 TalkBack, 장기간 데이터 성능을 추가 확인한다. 5명에게 시작 및 정정 동작을 맡기는 사용성 검증도 남아 있다. 스토어 서명과 TestFlight 및 Play 배포는 진행하지 않았다.
+Verify a standalone iOS build, physical-device touch behavior, notifications, locking, low-power mode, reboot, VoiceOver, TalkBack and large histories. The proposed five-person usability test for starting and correcting sessions is still pending. Store signing, TestFlight and Play distribution have not been completed.

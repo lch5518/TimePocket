@@ -1,23 +1,45 @@
 # Time Pocket
 
-프로젝트별 몰입 시간을 기록하는 로컬 우선 생산성 앱입니다. iOS·Android 앱과 macOS 메뉴바 앱을 한 저장소에서 관리합니다.
+Time Pocket tracks focus time by project. Start a timer by selecting a project, finish without filling out a form, then use the dashboard to see where your time went.
 
-## 구성
+The macOS menu bar app can run multiple projects at once. The mobile app combines a single focus timer with daily planning and weekly goals. Both work offline and keep their own SQLite databases. No account is required to use the apps. There is no cross-device sync.
 
-| 경로 | 구성 | 현재 버전 |
+## Choose a starting point
+
+| Component | Version | What you can do |
 | --- | --- | --- |
-| [mobile/](mobile/) | React Native + Expo 모바일 앱 | 0.2.7 |
-| [mac/](mac/) | SwiftUI + AppKit 메뉴바 앱 | 1.2.0 |
-| [iphone-preview/](iphone-preview/) | 모바일 화면의 Safari 테스트 환경 | 0.2.7 |
-| [docs/](docs/) | 기획안, 디자인 및 화면 시안 | — |
+| [macOS](mac/README.md) | 1.2.0 | Start parallel stopwatches or Pomodoro timers from the menu bar. Review sessions in the history dashboard. |
+| [iOS and Android](mobile/README.md) | 0.2.7 | Tap a project to start, drag to reorder, plan around commitments and compare time with weekly goals. |
+| [iPhone preview](iphone-preview/README.md) | 0.2.7 | Try the mobile interface in Safari on a local network, or run the app with Expo Go. |
+| [Design archive](docs/README.md) | Historical | Explore earlier interaction designs and their acceptance tests. |
 
-각 앱의 의존성과 빌드 환경은 독립적으로 유지됩니다. 모바일의 네이티브 프로젝트는 Expo 설정에서 생성하며 Mac 앱은 Swift Package Manager를 사용합니다.
+The Mac interface defaults to English and also supports Korean. The mobile interface and its Safari preview currently use Korean. The guides below use English descriptions for the controls.
 
-## 개발 시작
+## Get the code
 
-### 모바일
+For development, start on `dev`. Each component has its own build tools and dependencies. Run each example from the repository root.
 
-Node.js 26 및 npm 11을 사용합니다. 자세한 내용은 [모바일 개발 문서](mobile/README.md)를 참고하세요.
+```sh
+git clone --branch dev https://github.com/lch5518/TimePocket.git
+cd TimePocket
+```
+
+### macOS
+
+Use an Apple Silicon Mac with macOS 14 or later and Xcode developer tools. For Liquid Glass, use Swift 6.2 or later and the macOS 26 SDK or later.
+
+```sh
+cd mac
+swift test
+CONFIGURATION=release ./script/build_and_run.sh --package
+open "dist/Time Pocket.app"
+```
+
+Look for the flame in the menu bar. If the camera housing hides it, reopen the app to show the controls. See the [Mac guide](mac/README.md) for shortcuts, time accounting and backup compatibility.
+
+### Mobile
+
+Use Node.js 26 and npm 11. The test suite uses Node's built-in SQLite and TypeScript support.
 
 ```sh
 cd mobile
@@ -27,26 +49,18 @@ npm test
 npm start -- --go
 ```
 
-### macOS
+The server uses localhost for a simulator. For a phone on the same trusted Wi-Fi, run `npx expo start --go --lan` instead. See the [mobile guide](mobile/README.md) for native builds and the [iPhone guide](iphone-preview/README.md) for the two Mac launchers.
 
-Apple Silicon, macOS 14 이상, Xcode 개발 도구가 필요합니다. [Mac 개발 문서](mac/README.md)에 설치, 빌드 및 데이터 보관 방식이 있습니다.
+## How time is counted
 
-```sh
-cd mac
-swift test
-./script/build_and_run.sh --package
-```
+Run two Mac projects together for 30 minutes and each project gets 30 minutes. The daily total increases by **30 minutes**, because the sessions overlap. Pauses and breaks never count as focus. On mobile, separate tasks appear in the records but are excluded from the focus clock.
 
-빌드한 `mac/dist/Time Pocket.app`을 실행합니다. 기존 인스턴스를 종료할 때는 진행 중인 집중 시간을 확인하세요.
+## Contributing
 
-### 아이폰 테스트
+Read the [contribution guide](CONTRIBUTING.md) for branch names, commit conventions, test commands and review expectations. Target `dev` for development. The `main` branch is reserved for stable releases. Mac and mobile versions advance independently.
 
-[Safari 및 Expo Go 테스트 방법](iphone-preview/README.md)을 참고하세요. 저장소 루트의 `TimePocket-iPhone.command`와 `TimePocket-Safari.command`는 Mac에서 실행할 수 있습니다.
+Use synthetic projects in tests and screenshots. Keep real records, JSON backups, credentials, signing material, dependencies and build output out of Git. Exported backups are unencrypted and restoring one replaces local data.
 
-## 버전과 데이터 관리
+## License status
 
-- 커밋 및 PR 제목은 `type(scope): summary` 형식을 사용합니다. 예: `feat(mac): add daily focus total to menu bar`. 자세한 유형, 범위, 작성 규칙은 [기여 가이드](CONTRIBUTING.md)를 참고하세요.
-- `main`은 안정 버전을 관리하고 `dev`는 통합 개발 브랜치로 사용합니다. 기능 브랜치는 `dev`에서 분기해 테스트 후 `dev`에 병합하며, 안정 버전 반영은 별도로 진행합니다.
-- 플랫폼별 버전을 독립적으로 관리합니다. 예를 들어 `mobile-v0.2.7`, `mac-v1.1.2`를 사용합니다.
-- GitHub에는 소스 코드, 의존성 잠금 파일, 테스트와 제품 기획 문서를 보관합니다. 빌드 결과물은 필요에 따라 릴리스에 첨부합니다.
-- 실제 프로젝트, 타이머, 사용자 기록은 각 기기의 SQLite에 저장합니다. 현재 모바일과 Mac 사이의 데이터 동기화는 구현하지 않았습니다. 개인 기록, 서명 키, 자격 증명은 커밋하지 않습니다.
+This repository does not currently include an open-source license.

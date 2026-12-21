@@ -1,88 +1,97 @@
 # Time Pocket for Mac 1.2.0
 
-Apple Silicon과 macOS 14 이상용 독립 실행형 메뉴바 앱입니다. SwiftUI로 화면을 만들고 AppKit의 NSStatusItem과 NSPopover로 메뉴바 열기, 닫기 및 포커스를 처리합니다. 별도 서버나 계정이 필요하지 않습니다. 모바일 앱과는 데이터가 분리됩니다.
+Time Pocket runs in the menu bar on Apple Silicon Macs with macOS 14 or later. SwiftUI renders the views. AppKit manages the status item, popover and focus. The app works without an account or server and stores its data separately from the mobile app.
 
-## 화면 언어
+## Build and run
 
-앱을 처음 열거나 1.0.0에서 업데이트하면 English로 시작합니다. 메뉴바에서 톱니바퀴를 클릭한 뒤 **Settings → General → Language** 또는 **설정 → 일반 → 언어**에서 English와 한국어를 선택합니다. 선택은 즉시 모든 앱 창에 반영되고 다음 실행에도 유지됩니다. 언어를 변경해도 프로젝트 이름, 메모, 시간 기록과 진행 중인 몰입은 그대로입니다. 시스템 파일 선택창과 macOS 자체 안내는 운영체제 언어를 따를 수 있습니다.
+Use Xcode developer tools. This Swift Package Manager project has no external package dependencies. From `mac/`, run the following commands.
 
-메뉴바 아이콘 5종은 [비교용 시안](Design/TimePocket-Menu-Icons.html)으로 제공합니다. 메뉴바에는 05 Flame을 적용했습니다. 대기와 일시정지 중에는 같은 단색 불꽃만 표시됩니다. 진행 중인 타이머가 하나면 주황색 불꽃 하나, 두 개 이상이면 주황색 불꽃 두 겹으로 표시합니다. 휴식과 일시정지는 실행 개수에서 제외합니다. 일시정지 여부와 현재 타이머는 마우스를 올리거나 패널을 열어 확인할 수 있습니다. 뽀모도르 휴식 중에는 컵, 휴식이 끝나면 체크 표시가 나타납니다. 종료 시각을 확인해야 할 때는 경고 표시가 우선합니다.
-
-## 맥북 메뉴바
-
-노치 오른쪽 여유 공간에 맞게 프로젝트 이름과 시간을 줄여 표시합니다. 1시간 미만인 시간은 필요하면 분과 초만 보이며, 공간이 더 좁으면 아이콘만 보입니다. **설정 → 일반 → 메뉴바 → 시간 표시**에서 기본값인 **오늘 누적**(모든 프로젝트의 실제 몰입 합계, 일시정지·휴식 제외)과 **현재 타이머**(일반 타이머의 경과 시간 또는 뽀모도르의 남은 시간) 중 선택할 수 있습니다. 오늘 누적은 마치거나 다시 시작해도 유지되고, Mac 현지 시간 자정에 새 날짜로 넘어갑니다. 현재 타이머 모드는 대기·일시정지 중 아이콘만 표시합니다. 마우스를 올리면 두 시간을 모두 볼 수 있습니다. **설정 → 일반 → 아이콘만 표시** 또는 **Settings → General → Show icon only**에서 항상 작게 표시할 수도 있습니다.
-
-불꽃을 클릭하면 아이콘 아래에서 팝오버가 열립니다. macOS가 아이콘을 숨겼을 때 앱을 다시 열면 현재 화면 오른쪽 위에서 같은 팝오버가 열립니다. 팝오버 바깥을 클릭하거나 Esc를 누르면 닫힙니다. **설정 → 단축키**에서 패널 열기 키를 지정할 수 있습니다.
-
-## 시작하기
-
-1. 이 Mac에서 빌드한 앱은 `dist/Time Pocket.app`에 있습니다. 장기적으로 쓸 경우 앱을 종료하고 응용 프로그램 폴더로 옮겨 실행하세요. Dock에 아이콘을 두지 않는 메뉴바 앱입니다.
-2. 오른쪽 상단의 불꽃 아이콘을 누릅니다. 첫 실행에서는 패널이 열립니다. 아이콘이 숨겨진 경우 앱을 다시 열어 패널을 표시할 수 있습니다.
-3. ‘새 프로젝트’에서 이름을 적고 Return으로 바로 시작하거나 ‘추가만’을 누릅니다. ‘프로젝트 없이 시작’도 지원합니다.
-4. 행을 누르면 바로 시작합니다. 동시에 실행할 프로젝트를 차례로 클릭하세요. 같은 프로젝트를 다시 클릭하면 이미 진행 중인 타이머를 선택하고, 멈춘 상태라면 이어서 시작합니다.
-5. 프로젝트를 끌어 순서를 바꾸거나 설정의 프로젝트 탭에서 위아래 이동 버튼을 누릅니다. 보관한 프로젝트의 기록은 유지됩니다.
-
-## 여러 프로젝트 동시 실행
-
-- **설정 → 일반 → 몰입 → 여러 프로젝트 동시 실행**(Settings → General → Focus → Run projects in parallel)은 기본으로 켜져 있습니다. 한 프로젝트만 진행하려면 타이머를 하나 이하로 정리한 후 끄세요. 이 경우 다른 행을 누르면 기존 기록을 저장하고 전환합니다. 10초 안에 패널을 다시 열어 전환을 취소할 수 있습니다.
-- 프로젝트마다 일시정지와 재개, 마치기를 따로 처리합니다. 체크 표시를 누르면 해당 기록만 저장합니다. 타이머가 네 개 이상이면 목록을 스크롤하세요. 메뉴바의 현재 타이머와 공통 단축키는 가장 최근 선택한 진행 중 타이머를 기준으로 하며, 다른 타이머를 조작하려면 팝오버에서 해당 행의 버튼을 누릅니다.
-- 오늘 누적, 전체 프로젝트 요약, 히트맵과 일별 그래프는 겹치는 구간을 한 번만 셉니다. 각 프로젝트의 시간, 평균 세션 시간, 도넛 비중은 개별 세션의 실제 작업 시간을 사용합니다. 두 프로젝트를 동시에 30분간 진행하면 오늘 누적은 30분이고 프로젝트 합계는 60분입니다.
-- Mac 잠자기와 앱 종료 시 실행 중인 타이머가 모두 일시정지됩니다. 강제 종료 후에는 실행 중이던 프로젝트들에 공통 종료 시각을 적용하며, 수동으로 일시정지한 프로젝트는 그대로 유지합니다.
-
-## 뽀모도르
-
-1. 대기 화면에서 **Pomodoro · 50 min** 또는 **뽀모도르 · 50분**을 선택하고 프로젝트를 클릭합니다. 선택한 모드는 재실행해도 유지됩니다. 일반 타이머로 돌아갈 때는 대기 화면에서 **Stopwatch** 또는 **일반 타이머**를 선택합니다.
-2. 패널에는 남은 시간이 크게 표시됩니다. 메뉴바에는 설정에 따라 오늘 누적 또는 남은 시간이 표시됩니다. 패널에서 현재 회차, 실제 경과 시간과 오늘 누적 시간도 확인할 수 있습니다.
-3. 50분을 채우면 몰입 기록이 저장되고 자동으로 10분 휴식이 시작됩니다. 4회마다 15분간 쉽니다. 휴식 중에는 바로 다음 몰입을 시작하거나 사이클을 종료할 수 있습니다. 휴식이 끝나면 다음 몰입을 직접 시작할 때까지 기다립니다.
-4. 동시 실행 중에는 각 프로젝트가 독립적으로 회차를 세고 휴식을 시작합니다. 타이머 모드와 시간 설정은 공통입니다. 동시 실행을 끄고 프로젝트를 바꾸면 진행한 시간만 기록하고 새 프로젝트에서 같은 회차를 처음부터 시작합니다. 중간에 마치면 실제 시간만 저장하고 사이클을 초기화합니다. 휴식·일시정지 시간은 기록에 포함되지 않습니다.
-5. **Settings → Pomodoro** 또는 **설정 → 뽀모도르**에서 몰입 시간(1~120분), 짧은 휴식(1~60분), 긴 휴식(1~90분), 긴 휴식 간격(2~8회)을 입력합니다. 진행 중인 사이클을 마친 뒤 시간을 변경할 수 있습니다. 몰입 및 휴식 종료 알림음은 언제든 끌 수 있습니다. 기존 25분/5분 기본 설정은 진행 중인 사이클이 없을 때 50분/10분으로 한 번만 변경됩니다. 다른 몰입·짧은 휴식 설정과 기존 기록은 유지됩니다.
-
-## 몰입 기록 대시보드
-
-메뉴바 패널에서 그래프 버튼을 누르거나 앱에서 ⌘1을 누르면 **기록 → 요약**이 열립니다. 처음에는 월요일부터 시작하는 이번 주의 모든 프로젝트를 보여줍니다.
-
-- 오른쪽 위에서 일·주·월·전체를 선택하고 화살표로 기간을 이동합니다. **오늘**을 누르면 선택한 단위의 현재 기간으로 돌아갑니다. 요약에는 직전 달력 기간 전체와의 차이, 몰입 횟수, 회당 평균, 전체 누적 시간이 표시됩니다. 날짜를 넘긴 세션은 해당 기간에 포함된 시간만 합산하고, 여러 번 일시정지해도 한 기간 내에서 한 번만 집계합니다.
-- 왼쪽 프로젝트 또는 도넛 아래의 범례를 클릭하면 해당 프로젝트로 좁혀집니다. 비중은 선택한 기간에 모든 프로젝트와 미분류를 합한 시간 기준입니다. **전체 프로젝트**를 선택하면 필터가 해제됩니다.
-- 몰입 캘린더는 이번 주를 포함한 최근 26주, 막대그래프는 오늘까지 최근 28일을 표시합니다. 날짜 위에 포인터를 올리면 시간이 나타납니다. 칸이나 막대를 클릭하면 해당 날짜의 일간 요약을 볼 수 있습니다. 두 차트의 위치는 오늘을 기준으로 유지됩니다.
-- 최근에 마친 세션을 누르면 바로 수정할 수 있습니다. **회고**에서 선택 기간의 전체 목록을 보고 세션을 펼쳐 구간과 메모를 확인하거나 기록을 수정·삭제할 수 있습니다. 몰입 중에는 창 하단에서 현재 타이머를 일시정지하거나 재개하고 마칠 수 있습니다.
-
-## 자주 쓰는 기능
-
-- 설정의 단축키 탭에서 프로젝트별 시작 키와 패널 열기, 일시정지 및 마치기를 지정합니다. 기본값은 미지정입니다. 예시 조합은 ⌃⇧1입니다. 등록한 키는 이름과 정렬 순서를 바꿔도 유지됩니다.
-- 현재 타이머 표시 모드의 메뉴바에는 일반 타이머의 현재 몰입 시간이 표시됩니다. 이름은 설정에서 켤 수 있습니다. 열려 있는 패널에서 방향키와 Return으로 선택하고 Esc로 닫습니다.
-- 실제 시스템 잠자기와 앱 종료 시 일시정지하고, 화면 잠금만으로는 계속 기록합니다. 강제 종료 후에는 마지막으로 확인된 시각을 제시합니다. 마치기 전에 시각을 조정할 수 있습니다.
-- 날짜는 Mac의 현지 시간대 기준입니다. 자정을 넘긴 몰입은 해당 날짜와 겹친 시간만 각 날짜에 합산합니다. 프로젝트 목록에서는 분 미만을 버리며, 1분 미만은 초로 보입니다.
-
-## 저장과 백업
-
-SQLite 원본은 `~/Library/Application Support/TimePocket/TimePocket.sqlite`에 있습니다. 프로그램은 상태 전환과 변경된 기록을 한 트랜잭션으로 저장합니다. 몰입 중에는 약 60초마다 마지막 확인 시각을 갱신합니다.
-
-1.2.0은 기존 형식의 데이터와 JSON 백업을 읽습니다. 여러 타이머를 함께 시작하거나 서로 다른 프로젝트의 기록을 겹치게 편집하면 저장 형식이 v2가 됩니다. v2는 이전 앱 버전에서 열 수 없습니다. 이전 버전으로 돌아갈 계획이 있다면 동시 실행을 사용하기 전에 JSON 백업을 내보내세요.
-
-‘설정 → 데이터’에서 타이머와 휴식 사이클을 마친 상태로 JSON을 내보내거나 복원할 수 있습니다. 내보낸 메모는 암호화되지 않습니다. 복원은 기존 기록 전체와 설정을 교체하므로 교체 전 현재 데이터를 백업해 두세요. 시스템 로그인 설정은 복원하지 않습니다.
-
-## 빌드와 테스트
-
-Swift Package Manager 프로젝트이며 외부 패키지 의존성이 없습니다. macOS에서 Xcode의 개발 도구를 사용할 수 있어야 합니다. 사용한 빌드는 Apple Silicon에서 로컬 서명했으며 Developer ID 서명 및 Apple 공증은 포함하지 않습니다. 다른 Mac에서 다운로드한 앱이 실행되지 않으면 소스를 직접 빌드할 수 있습니다.
-
-```bash
-./script/build_and_run.sh
+```sh
 swift test
 CONFIGURATION=release ./script/build_and_run.sh --package
+open "dist/Time Pocket.app"
 ```
 
-실행 스크립트의 기본 동작은 현재 프로젝트 경로에서 실행 중인 앱을 종료한 뒤 빌드하고 실행하는 것입니다. 실행 없이 번들만 만들려면 `--package`를 사용합니다. `--verify`, `--logs`, `--debug`, `--telemetry`도 제공합니다. Finder 앱 아이콘과 메뉴바 아이콘은 같은 불꽃 도형을 사용합니다. `script/icon.swift`에서 앱 아이콘을 렌더링하며 다시 만들 때는 `./script/generate_icon.sh`를 사용합니다.
+The package command builds and verifies a locally signed app. It does not provide Developer ID signing or Apple notarization. If macOS blocks a downloaded copy, build from source on your Mac. For regular use, quit the app before moving it to Applications, then reopen it there.
 
-디버그 빌드는 `open -n "dist/Time Pocket.app" --args --preview-session`으로 메모리에만 저장하는 예시 프로젝트를 시험할 수 있습니다. 실제 앱을 먼저 종료해 단축키 중복을 피하세요.
+- `./script/build_and_run.sh` quits an instance running from this project's output path, builds and launches a debug app. Check for active sessions first. Use `--package` to build without launching.
+- Use `--verify`, `--logs`, `--debug` or `--telemetry` for launch checks and diagnostics.
+- To try sample projects without writing real records, close the regular instance to avoid shortcut conflicts. Run `./script/build_and_run.sh --package` for a debug build, then `open -n "dist/Time Pocket.app" --args --preview-session`.
+- The Finder icon and menu bar share the flame shape. Run `./script/generate_icon.sh` to regenerate the app icon from `script/icon.swift`.
 
-## 검증 범위
+## Start your first session
 
-자동 테스트에 메뉴바 아이콘 상태와 렌더링 색상, 뽀모도르 회차와 휴식 전환, 늦은 타이머 갱신, 일시정지, 휴식 중 재시작, 알림음 호출 횟수, 기획안의 합계 예제, 100회 연속 전환, 중복 시작 방지, 정지와 취소, 자정과 서머타임, 순서 변경 위치 계산, 키 연결, 백업 검증과 복원, 저장 오류, 기록 수정과 비정상 종료 복구를 포함했습니다. 언어 설정 저장, 영문·한글 날짜와 단위, 몰입 도중 언어 변경, 기존 백업 호환성도 확인했습니다. 실제 Mac에서 단축키 등록과 앱 내부 실행, 전환 취소, 마치기와 기록 창을 확인했습니다. 다른 앱에 포커스를 둔 전역 키, 실제 잠자기와 재부팅, 로그인 자동 실행, 다양한 화면과 물리적인 드래그는 추가 실사용 확인 대상입니다.
+1. Look for the flame at the top right. The app has no Dock icon. The popover opens on first launch. Click the flame to open it again, then click outside or press Escape to dismiss it.
+2. Select **New Project**, enter a name and press Return to start. Use **Add Only** to save the project for later. You can also start without a project.
+3. Click any project row to start it. Click another to run it alongside the first. Clicking a running project selects its timer. Clicking a paused project resumes it.
+4. Drag projects to reorder them, or use the arrows in **Settings → Projects**. Archiving a project preserves its history.
 
-## 디자인 참고
+English is the default for new installs and upgrades from 1.0.0. Use **Settings → General → Language** to switch between English and Korean. All app windows update immediately and the choice persists. Names, notes, records and running sessions stay intact. System dialogs may follow the macOS language.
 
-[Apple의 Liquid Glass 적용 가이드](https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass)에 따라 macOS 26 이상에서 타이머 버튼, 기록과 설정 바로가기, 기간 이동에 유리 효과를 사용합니다. 기록과 설정은 사이드바로 탐색하며, 시간과 프로젝트 목록은 배경을 단순하게 유지합니다. 투명도 줄이기나 대비 증가를 켜면 패널의 유리 버튼과 탐색 영역에 불투명한 배경과 테두리를 표시합니다.
+## Read the menu bar
 
-Liquid Glass를 사용하려면 Swift 6.2 이상과 macOS 26 이상의 SDK로 빌드하세요. 빌드 스크립트는 해당 SDK로 링크됐는지 확인합니다. 최소 지원 버전은 macOS 14이며, macOS 14와 15에서는 기존 시스템 버튼과 탭 설정 화면을 사용합니다.
+| Symbol | Meaning |
+| --- | --- |
+| Monochrome flame | Idle or paused |
+| One orange flame | One project actively focusing |
+| Two overlapping orange flames | Two or more projects actively focusing |
+| Cup or checkmark | Pomodoro break in progress or complete |
+| Warning | Review the end time before continuing |
 
-[Apple 디자인 리소스](https://developer.apple.com/kr/design/resources/)의 macOS 항목을 참고했습니다. 시스템 서체, 네이티브 팝오버, 표준 컨트롤과 SF Symbols를 사용하며 라이트·다크 모드에 따릅니다. 아이콘은 프로젝트 자체 도형을 렌더링합니다.
+Only active focus counts toward the flame indicator. A warning takes priority. Hover over the item to see both clocks, or open the popover to check individual timers.
+
+Under **Settings → General → Menu Bar → Time display**, choose a clock.
+
+- **Today’s total** is the default. It counts time spent focusing across all projects, excludes pauses and breaks, persists across stops and restarts, and resets at local midnight.
+- **Current timer** shows elapsed stopwatch time or the remaining Pomodoro time. When idle or paused, the menu bar shows only the icon. The project name is optional.
+
+The label shortens to fit next to a MacBook camera housing. Under an hour, it can show minutes and seconds, then just the icon when space is tight. To keep it compact, enable **Show icon only**. If macOS hides the item, reopen the app to display the same popover at the top right of the current screen. You can also assign an open shortcut in **Settings → Shortcuts**.
+
+## Run projects in parallel
+
+**Settings → General → Focus → Run projects in parallel** is on by default. Pause, resume or finish each project independently. The checkmark saves only the selected session. Scroll the list when there are four or more timers. The menu bar's current timer and shared shortcuts follow the most recently selected running timer.
+
+To work on a single project at a time, reduce the list to one timer or fewer, then disable parallel projects. Clicking another project saves the current session and switches immediately. Reopen the popover within ten seconds to undo a switch.
+
+**Example.** If two projects run together for 30 minutes, each gets 30 minutes and the daily total is 30 minutes. The all-project summary, heatmap and daily chart count overlapping intervals once. Project totals, average session length and the distribution chart use each session's work time. The sum of project times can therefore exceed the daily total.
+
+### Sleep, recovery and shortcuts
+
+- System sleep and normal quit pause all running timers. Locking the screen alone lets them continue.
+- After an unexpected exit the app proposes the last confirmed time. Adjust the shared end time for previously running projects before finishing. Projects paused manually stay paused.
+- Set shortcuts for opening the popover, project starts, pause and finish. They start unassigned. A binding such as Control-Shift-1 survives renames and reordering. Use arrow keys and Return in the popover.
+- Times follow the Mac's local time zone. Sessions crossing midnight contribute only the portion in each date. Project rows truncate partial minutes and show seconds for durations below one minute.
+
+## Use Pomodoro
+
+1. While idle, choose **Pomodoro · 50 min** and click a project. The mode persists across launches. Choose **Stopwatch** while idle to return to elapsed time.
+2. The large clock counts down. The popover also shows the round, elapsed work and today's total.
+3. After 50 minutes of focus, the app saves the session and starts a 10-minute break. Every fourth round gets a 15-minute break. Start the next round early or end the cycle if needed. When a break ends, the next focus round waits for you.
+4. Parallel projects share the mode and durations but advance through rounds and breaks independently. In single-project mode, switching records only completed work and restarts the same round on the next project. Finishing early saves actual work and resets the cycle.
+
+In **Settings → Pomodoro**, set focus to 1–120 minutes, short breaks to 1–60 minutes, long breaks to 1–90 minutes and the long-break interval to 2–8 rounds. Finish active cycles before changing durations. You can toggle sounds at any time. The old 25/5 defaults migrate once to 50/10 when no cycle is active. Other custom durations and existing records are preserved.
+
+## Explore focus history
+
+Click the chart button or press Command-1 in the app. **History → Summary** opens on all projects for the current Monday-based week.
+
+- Choose day, week, month or all time. Use the arrows to move between periods and **Go to Today** to return. Summary compares with the full preceding calendar period and shows the session count, average and lifetime total. A session contributes only its time within the period and counts once even with multiple pauses.
+- Select a project in the sidebar or the donut legend. Shares include unassigned work in the denominator. Select all projects to clear the filter.
+- The calendar shows the most recent 26 weeks including this week. The bar chart spans the last 28 days through today. Both stay anchored to today. Hover for a duration or select a cell or bar for that day's summary.
+- Click a recent session to edit it. In **Review**, expand a session to inspect intervals and notes, edit it or delete it. Use the controls at the bottom of the window to pause, resume or finish the current timer.
+
+## Protect your records
+
+SQLite lives at `~/Library/Application Support/TimePocket/TimePocket.sqlite`. A state transition and its record updates share one transaction. During focus the app refreshes the last confirmed time about once a minute.
+
+**Before downgrading**, keep a v1 backup made before the first overlap. Version 1.2.0 reads legacy data and JSON backups. Starting multiple timers together or editing sessions on different projects to overlap upgrades storage to v2. Older versions cannot open v2.
+
+Finish all timers and breaks before exporting or restoring JSON in **Settings → Data**. Backups contain unencrypted notes. Restore replaces local records and preferences, so export the current data first. The system login setting is excluded from restore.
+
+## Design and verification
+
+The app uses system type, SF Symbols, native controls and the fifth [menu icon concept](Design/TimePocket-Menu-Icons.html). See [Apple Design Resources](https://developer.apple.com/design/resources/) and [Adopting Liquid Glass](https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass).
+
+On macOS 26 and later, timer controls, navigation and period controls use Liquid Glass when built with Swift 6.2+ and the macOS 26+ SDK. The packaging script checks the linked SDK. Timers and project lists stay visually simple. Reduce Transparency and Increase Contrast add opaque surfaces and borders. macOS 14 and 15 use standard buttons and tabbed settings. Light and dark appearances follow the system.
+
+Automated tests cover icon states and color, parallel timers, Pomodoro transitions and sounds, delayed ticks, history calculations, rapid switching, undo, duplicate starts, midnight and daylight saving, ordering, shortcuts, localization, backup compatibility, failed writes, editing and crash recovery. Earlier hands-on checks covered shortcut registration, in-app shortcuts, undo, finish and history. Verify global shortcuts from other apps, sleep and reboot, login launch, multiple displays and physical dragging on real hardware.
