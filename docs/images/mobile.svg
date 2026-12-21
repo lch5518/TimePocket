@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="148" height="24" viewBox="0 0 148 24" role="img" aria-label="iOS + Android 0.2.7">
+  <title>iOS + Android 0.2.7</title>
+  <rect width="148" height="24" rx="6" fill="#2b2b33"/>
+  <path d="M99 0h43q6 0 6 6v12q0 6-6 6h-43Z" fill="#ffb368"/>
+  <g font-family="Verdana,Arial,sans-serif" font-size="12" text-anchor="middle">
+    <text x="49.5" y="16.5" fill="#ffffff">iOS + Android</text>
+    <text x="123.5" y="16.5" font-weight="bold" fill="#261a13">0.2.7</text>
+  </g>
+</svg>

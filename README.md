@@ -1,66 +1,101 @@
-# Time Pocket
+<p align="center">
+  <img src="docs/images/time-pocket.png" width="88" height="88" alt="">
+</p>
 
-Time Pocket tracks focus time by project. Start a timer by selecting a project, finish without filling out a form, then use the dashboard to see where your time went.
+<h1 align="center">Time Pocket</h1>
 
-The macOS menu bar app can run multiple projects at once. The mobile app combines a single focus timer with daily planning and weekly goals. Both work offline and keep their own SQLite databases. No account is required to use the apps. There is no cross-device sync.
+<p align="center">
+  <strong>Pick a project. Start the clock. See where your week went.</strong><br>
+  A focus timer for the Mac menu bar and your phone. Works offline, without an account.
+</p>
 
-## Choose a starting point
+<p align="center">
+  <a href="#macos"><img src="docs/images/macos.svg" alt="macOS 1.2.0"></a>
+  <a href="#ios-and-android"><img src="docs/images/mobile.svg" alt="iOS and Android 0.2.7"></a>
+  <a href="LICENSE"><img src="docs/images/license.svg" alt="MIT License"></a>
+</p>
 
-| Component | Version | What you can do |
-| --- | --- | --- |
-| [macOS](mac/README.md) | 1.2.0 | Start parallel stopwatches or Pomodoro timers from the menu bar. Review sessions in the history dashboard. |
-| [iOS and Android](mobile/README.md) | 0.2.7 | Tap a project to start, drag to reorder, plan around commitments and compare time with weekly goals. |
-| [iPhone preview](iphone-preview/README.md) | 0.2.7 | Try the mobile interface in Safari on a local network, or run the app with Expo Go. |
-| [Design archive](docs/README.md) | Historical | Explore earlier interaction designs and their acceptance tests. |
+<p align="center">
+  <a href="#get-started"><strong>Get started</strong></a> &nbsp;·&nbsp;
+  <a href="#macos">Mac</a> &nbsp;·&nbsp;
+  <a href="#ios-and-android">Mobile</a> &nbsp;·&nbsp;
+  <a href="#your-data">Your data</a> &nbsp;·&nbsp;
+  <a href="#contributing">Contribute</a>
+</p>
 
-The Mac interface defaults to English and also supports Korean. The mobile interface and its Safari preview currently use Korean. The guides below use English descriptions for the controls.
+![The Mac menu bar panel tracks Map Studio and Research in parallel. On iPhone, a focus session shows the current timer above today's total.](docs/images/time-pocket-overview.png)
 
-## Get the code
+## macOS
 
-For development, start on `dev`. Each component has its own build tools and dependencies. Run each example from the repository root.
+Click the flame in your menu bar, then click a project to start. Drag your most-used projects to the top or give each one a keyboard shortcut.
+
+- **Work in parallel.** Start another project without stopping the first. Two orange flames mean multiple timers are running. Pause or finish each one independently.
+- **Count overlapping time once.** If two projects run together for 30 minutes, each gets 30 minutes. Your daily focus total increases by just 30 minutes.
+- **Set a rhythm.** Choose a stopwatch or Pomodoro. The default cycle is 50 minutes of focus and a 10-minute break, with a 15-minute break every fourth round.
+
+Press <kbd>⌘</kbd> <kbd>1</kbd> in Time Pocket to open **Focus History**. Pick a day on the heatmap, compare projects or open a session to correct it.
+
+![Mac Focus History showing 18 hours 29 minutes over 22 sessions, a 26-week heatmap, daily totals, project shares and recent sessions.](docs/images/mac-focus-history.png)
+
+[Mac guide](mac/README.md) · [Build for Mac](#run-on-a-mac)
+
+## iOS and Android
+
+Tap anywhere on a project card to start. The large clock shows the current session, with today's total underneath. Both clocks exclude pauses and time spent on separate tasks. Tap **Finish** to save immediately. You can add a note later.
+
+- **Keep favorites in reach.** Drag projects into the order you use them. Each card shows time spent today.
+- **Plan around commitments.** See how much uninterrupted time you have before your next task. Optional reminders help you switch on time.
+- **Check your weekly goal.** Compare a project's share of your time with progress toward its own target. Tap the project to inspect the intervals behind the total.
+
+![iPhone simulator screenshots in Korean. From left to right, project cards on Home, the weekly dashboard and a project with 2 hours 45 minutes recorded toward a 6-hour goal.](docs/images/iphone-projects.png)
+
+[Mobile guide](mobile/README.md) · [Try it on your phone](#run-on-a-phone) · [Preview in Safari](iphone-preview/README.md)
+
+## Get started
+
+The Mac app supports English and Korean. The mobile app and Safari preview currently use Korean. The Mac views and iPhone simulator screenshots use sample records.
+
+Start with a local copy of the development branch. Run each platform's commands from the repository root.
 
 ```sh
 git clone --branch dev https://github.com/lch5518/TimePocket.git
 cd TimePocket
 ```
 
-### macOS
+### Run on a Mac
 
-Use an Apple Silicon Mac with macOS 14 or later and Xcode developer tools. For Liquid Glass, use Swift 6.2 or later and the macOS 26 SDK or later.
+Use an Apple Silicon Mac with macOS 14 or later and Xcode developer tools.
 
 ```sh
 cd mac
-swift test
 CONFIGURATION=release ./script/build_and_run.sh --package
 open "dist/Time Pocket.app"
 ```
 
-Look for the flame in the menu bar. If the camera housing hides it, reopen the app to show the controls. See the [Mac guide](mac/README.md) for shortcuts, time accounting and backup compatibility.
+Look for the flame in the menu bar. If the camera housing hides it, reopen the app to bring up the panel. Liquid Glass requires macOS 26 or later and a build with Swift 6.2+ and the macOS 26+ SDK.
 
-### Mobile
+### Run on a phone
 
-Use Node.js 26 and npm 11. The test suite uses Node's built-in SQLite and TypeScript support.
+Use Node.js 26, npm 11 and a compatible version of Expo Go. Connect your phone and computer to the same trusted Wi-Fi network.
 
 ```sh
 cd mobile
 npm ci
-npm run typecheck
-npm test
-npm start -- --go
+npx expo start --go --lan
 ```
 
-The server uses localhost for a simulator. For a phone on the same trusted Wi-Fi, run `npx expo start --go --lan` instead. See the [mobile guide](mobile/README.md) for native builds and the [iPhone guide](iphone-preview/README.md) for the two Mac launchers.
+Scan the QR code with the iPhone Camera app or the scanner in Expo Go on Android. For a local simulator, run `npm start -- --go` instead. To try the interface on an iPhone without installing Expo Go, follow the [Safari preview guide](iphone-preview/README.md).
 
-## How time is counted
+## Your data
 
-Run two Mac projects together for 30 minutes and each project gets 30 minutes. The daily total increases by **30 minutes**, because the sessions overlap. Pauses and breaks never count as focus. On mobile, separate tasks appear in the records but are excluded from the focus clock.
+Time Pocket stores projects and sessions in SQLite on each device. **Mac and mobile do not sync.** Safari keeps its own browser storage.
+
+Both apps can export JSON backups. Files are unencrypted, and restoring a backup replaces the local records. See the [Mac backup guide](mac/README.md#protect-your-records) or [mobile storage guide](mobile/README.md#architecture-and-persistence) before restoring.
 
 ## Contributing
 
-Read the [contribution guide](CONTRIBUTING.md) for branch names, commit conventions, test commands and review expectations. Target `dev` for development. The `main` branch is reserved for stable releases. Mac and mobile versions advance independently.
-
-Use synthetic projects in tests and screenshots. Keep real records, JSON backups, credentials, signing material, dependencies and build output out of Git. Exported backups are unencrypted and restoring one replaces local data.
+Time Pocket uses SwiftUI and AppKit on Mac, and React Native and Expo on mobile. Each app builds independently. Start with the [contribution guide](CONTRIBUTING.md) for tests, commit conventions and pull requests against `dev`. The [design archive](docs/README.md) explains how the project evolved.
 
 ## License
 
-Time Pocket is licensed under the [MIT License](LICENSE).
+[MIT License](LICENSE) · Copyright © 2026 lch5518
