@@ -6,7 +6,7 @@ The Mac package contains the native app, its MIT license and a shortcut to Appli
 
 | Channel | Tag example | Source | Distribution |
 | --- | --- | --- | --- |
-| Private test | `mac-v1.2.0-preview.1` | A commit in `dev` | Ad hoc signature, GitHub prerelease, no Apple notarization |
+| Private test | `mac-v1.2.0-preview.2` | A commit in `dev` | Ad hoc signature, GitHub prerelease, no Apple notarization |
 | Stable | `mac-v1.2.0` | A commit in `main` | Developer ID signature, Apple's notarization ticket and a regular GitHub Release |
 
 The three version numbers must match `CFBundleShortVersionString` in [Info.plist](Resources/Info.plist). Use a fresh positive preview number for each new test build. An existing release tag stays attached to its original commit.
@@ -19,13 +19,13 @@ From `mac/` on Apple Silicon with Xcode developer tools, run these commands.
 
 ```sh
 swift test
-./script/package_dmg.sh mac-v1.2.0-preview.1
-./script/verify_dmg.sh mac-v1.2.0-preview.1
+./script/package_dmg.sh mac-v1.2.0-preview.2
+./script/verify_dmg.sh mac-v1.2.0-preview.2
 ```
 
 The first script creates a compressed read-only disk image and a matching `.sha256` file in `mac/dist/`. It checks the bundle, architecture and compressed image. The second script needs a Mac that can mount disk images. It mounts read-only, checks the shortcut, executable, version, resources and signature, then detaches the image.
 
-To check a downloaded pair in the same directory, run `shasum -a 256 -c TimePocket-1.2.0-preview.1-arm64.dmg.sha256`. Open the DMG and drag **Time Pocket** to **Applications**. Launch from Applications and look for the flame in the menu bar.
+To check a downloaded pair in the same directory, run `shasum -a 256 -c TimePocket-1.2.0-preview.2-arm64.dmg.sha256`. Open the DMG and drag **Time Pocket** to **Applications**. Launch from Applications and look for the flame in the menu bar.
 
 ## Publish a private preview
 
@@ -34,8 +34,8 @@ The [Mac release workflow](../.github/workflows/mac-release.yml) runs on a Mac t
 ```sh
 git switch dev
 git pull --ff-only origin dev
-tag=mac-v1.2.0-preview.2
-git tag -a "$tag" -m "Time Pocket for Mac 1.2.0 preview 2"
+tag=mac-v1.2.0-preview.3
+git tag -a "$tag" -m "Time Pocket for Mac 1.2.0 preview 3"
 git push origin "refs/tags/$tag"
 ```
 

@@ -23,6 +23,12 @@
   <a href="#contributing">Contribute</a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/lch5518/TimePocket/releases/download/mac-v1.2.0-preview.2/TimePocket-1.2.0-preview.2-arm64.dmg"><img src="docs/images/download-mac.svg" alt="Download the private Mac preview DMG" width="278" height="46"></a><br>
+  Apple Silicon · macOS 14+ · <a href="https://github.com/lch5518/TimePocket/releases/tag/mac-v1.2.0-preview.2">Release notes and checksum</a><br>
+  <sub>Requires repository access. This test build is not notarized by Apple and macOS may block it.</sub>
+</p>
+
 ![The Mac menu bar panel tracks Map Studio and Research in parallel. On iPhone, a focus session shows the current timer above today's total.](docs/images/time-pocket-overview.png)
 
 ## macOS
@@ -55,7 +61,9 @@ Tap anywhere on a project card to start. The large clock shows the current sessi
 
 The Mac app supports English and Korean. The mobile app and Safari preview currently use Korean. The Mac views and iPhone simulator screenshots use sample records.
 
-Start with a local copy of the development branch. Run each platform's commands from the repository root.
+**Install the Mac preview.** If you're upgrading, [back up your records](mac/README.md#protect-your-records) and quit the old copy first. The preview uses the same local database. [Download the DMG](https://github.com/lch5518/TimePocket/releases/download/mac-v1.2.0-preview.2/TimePocket-1.2.0-preview.2-arm64.dmg), open it and drag **Time Pocket** into **Applications**. Launch the app and click the flame in the menu bar.
+
+**Build from source.** If macOS blocks the preview, or you want to run the mobile app, clone the development branch and run your platform's commands from the repository root.
 
 ```sh
 git clone --branch dev https://github.com/lch5518/TimePocket.git
