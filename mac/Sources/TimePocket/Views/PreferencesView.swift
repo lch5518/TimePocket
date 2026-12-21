@@ -65,6 +65,12 @@ struct PreferencesView: View {
             Section(L10n.menuBar) {
                 Toggle(L10n.iconOnly, isOn:$store.iconOnly)
                 Text(L10n.iconOnlyHint).foregroundStyle(.secondary)
+                Picker(L10n.timeDisplay, selection:$store.menuBarTimeMode) {
+                    ForEach(MenuBarTimeMode.allCases) { mode in
+                        Text(mode.label).tag(mode)
+                    }
+                }.pickerStyle(.menu).disabled(store.iconOnly)
+                    .accessibilityIdentifier("preferences.menuBarTimeMode")
                 Toggle(L10n.showName,isOn:Binding(get:{ store.ledger.showName }, set:{ flag in
                     attempt { try store.change { $0.showName = flag } }
                 })).disabled(store.iconOnly)
@@ -86,7 +92,7 @@ struct PreferencesView: View {
                 LabeledContent(L10n.undoSwitch,value:L10n.withinTen)
             }
             Section {
-                LabeledContent("Time Pocket for Mac",value:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "1.1.2")
+                LabeledContent("Time Pocket for Mac",value:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "1.1.3")
                 Button(L10n.quit) { NSApp.terminate(nil) }
             } footer: { Text(L10n.quitHint) }
         }.formStyle(.grouped)

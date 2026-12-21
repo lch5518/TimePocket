@@ -132,10 +132,12 @@ enum L10n {
     static var restoreConfirm: String { AppLanguage.current.choose("Replace the records on this Mac?", "이 Mac의 기록을 교체할까요?") }
     static var finishFirst: String { AppLanguage.current.choose("Finish your session first.", "몰입을 먼저 마쳐 주세요.") }
     static var menuBar: String { AppLanguage.current.choose("Menu Bar", "메뉴바") }
+    static var timeDisplay: String { AppLanguage.current.choose("Time display", "시간 표시") }
+    static var currentTimer: String { AppLanguage.current.choose("Current timer", "현재 타이머") }
     static var iconOnly: String { AppLanguage.current.choose("Show icon only", "아이콘만 표시") }
     static var iconOnlyHint: String {
-        AppLanguage.current.choose("The icon stays compact when paused or space is tight. Hover to see the time.",
-                                   "일시정지 중이거나 공간이 좁으면 아이콘만 표시해요. 마우스를 올리면 시간이 보여요.")
+        AppLanguage.current.choose("When space is tight, only the icon is shown. Hover to see both times.",
+                                   "공간이 좁으면 아이콘만 표시해요. 마우스를 올리면 두 시간을 모두 볼 수 있어요.")
     }
     static var showName: String { AppLanguage.current.choose("Show project name", "프로젝트 이름 표시") }
     static var nameHint: String { AppLanguage.current.choose("Shows up to six characters. Others may see the name when you share your screen.", "이름을 켜면 앞 6자까지 표시됩니다. 화면 공유 중에도 보일 수 있어요.") }

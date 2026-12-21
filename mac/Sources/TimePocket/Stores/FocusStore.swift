@@ -4,6 +4,7 @@ import Combine
 @MainActor
 final class FocusStore: ObservableObject {
     private let db: Database
+    private let menuBarDefaults: UserDefaults
     @Published private(set) var ledger: Ledger
     @Published private(set) var now = Date()
     @Published private(set) var pending: SwitchUndo?
@@ -16,6 +17,13 @@ final class FocusStore: ObservableObject {
     @Published var iconOnly = UserDefaults.standard.bool(forKey:"TimePocket.menuBarIconOnly") {
         didSet {
             UserDefaults.standard.set(iconOnly, forKey:"TimePocket.menuBarIconOnly")
+            refresh()
+        }
+    }
+    @Published var menuBarTimeMode: MenuBarTimeMode {
+        didSet {
+            guard oldValue != menuBarTimeMode else { return }
+            menuBarTimeMode.save(to: menuBarDefaults)
             refresh()
         }
     }
@@ -35,8 +43,10 @@ final class FocusStore: ObservableObject {
     var settings: (UUID?) -> Void = { _ in }
     var updateKeys: ([String: Shortcut]) throws -> Void = { _ in }
 
-    init(_ db: Database) throws {
+    init(_ db: Database, menuBarDefaults: UserDefaults = .standard) throws {
         self.db = db
+        self.menuBarDefaults = menuBarDefaults
+        menuBarTimeMode = MenuBarTimeMode.read(from: menuBarDefaults)
         var state = try db.load()
         let previous = state
         state.upgradePomodoroDefaults()
@@ -54,6 +64,16 @@ final class FocusStore: ObservableObject {
     }
     var elapsed: TimeInterval { ledger.current?.seconds(at: time) ?? 0 }
     var today: Totals { Totals(ledger.sessions, now: time, range: Period.day.range(now)) }
+    var menuBarCurrentTime: String {
+        if ledger.plan.rest != nil { return ready ? L10n.ready : countdown ?? "" }
+        return ledger.current == nil ? "" : countdown ?? Clock.full(elapsed)
+    }
+    var menuBarTime: String {
+        menuBarTimeMode == .todayTotal ? Clock.full(today.seconds) : menuBarCurrentTime
+    }
+    var menuBarShowsTime: Bool {
+        !iconOnly && recovery == nil && (menuBarTimeMode == .todayTotal || ledger.current?.running == true || ledger.plan.rest != nil)
+    }
 
     func tick(at date: Date = Date(), uptime next: TimeInterval = ProcessInfo.processInfo.systemUptime) {
         let delta = date.timeIntervalSince(now)

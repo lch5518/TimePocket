@@ -132,26 +132,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             button.image = icon.image()
             lastIcon = icon
         }
-        var time = ""
+        let time = store.menuBarTime
         var project: String?
         var state = L10n.idle
         if let rest {
             state = store.ready ? L10n.ready : (rest.isLong ? L10n.longBreak : L10n.shortBreak)
-            time = store.ready ? L10n.ready : store.countdown ?? ""
         } else if let active {
             state = active.pause?.label ?? L10n.running
             if store.ledger.plan.enabled { state += " · " + L10n.pomodoro + " " + store.ledger.plan.roundLabel }
-            time = store.countdown ?? Clock.full(store.elapsed)
             if store.ledger.showName {
                 let name = store.ledger.name(active.project)
                 project = String(name.prefix(6)) + (name.count > 6 ? "…" : "")
             }
         }
         let layout = MenuBarLayout.current(for:button)
-        let iconOnly = store.iconOnly || icon == .flame || icon == .review
         let font = button.font ?? NSFont.menuBarFont(ofSize:13)
         let label = MenuBarLayout.title(time:time, project:project,
-                                        width:iconOnly ? 0 : (layout?.availableWidth ?? 0)) { text in
+                                        width:store.menuBarShowsTime ? (layout?.availableWidth ?? 0) : 0) { text in
             let textWidth = (text as NSString).size(withAttributes:[.font:font]).width
             return ceil(textWidth) + (button.image?.size.width ?? 16) + 20
         }
@@ -159,7 +156,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         if position != button.imagePosition { button.imagePosition = position }
         if label != button.title { button.title = label }
         if store.recovery != nil { state = L10n.review }
-        let details = ["Time Pocket", state, project, time].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator:" · ")
+        let timer = store.menuBarCurrentTime
+        let current = timer.isEmpty ? nil : L10n.currentTimer + " " + timer
+        let total = L10n.todayTotal + " " + Clock.full(store.today.seconds)
+        let details = ["Time Pocket", state, project, current, total].compactMap { $0 }.joined(separator:" · ")
         button.setAccessibilityLabel(details)
         if button.toolTip != details { button.toolTip = details }
     }
