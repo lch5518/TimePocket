@@ -1,111 +1,116 @@
-# Time Pocket · 몰입을 시작할 때 프로젝트 고르기
+# Starting focus with a project
 
-**UX v2.1 제안서**　2026.12.19　·　iOS / Android　·　검토용
+Mobile UX proposal v2.1 · December 19, 2026 · iOS and Android
 
-> **바로 시작은 한 번, 프로젝트를 정해서 시작하면 두 번.**  
-> 홈의 주황색 ‘바로 시작’ 위에 작은 ‘프로젝트 선택’을 둔다. 목록에서 프로젝트를 누르는 순간부터 그 프로젝트의 시간으로 기록한다.
+> **Historical proposal.** The original concept used one coin per hour and a two-tap project picker. The [current mobile app](../mobile/README.md) shows time directly and starts from a project card in one tap.
 
-기준은 Time Pocket UX v2.0과 MVP 0.1.0이다. 새로 시작하는 몰입에만 적용하는 제안이다. 앱과 기존 기록은 변경하지 않았다.
+Quick start takes one tap. Starting a named project takes two. Place a compact Choose project action above the orange Quick start button. Start recording as soon as the user taps a project.
 
-## 1. 무엇을 해결하나
+The baseline was Time Pocket UX v2.0 and MVP 0.1.0. This proposal did not change the app or existing records. The proposed picker applies to new sessions only.
 
-바로 적어 두고 싶은 아이디어가 떠오르면 제목도 프로젝트도 정하기 귀찮다. 반면 오늘 ‘동네 지도 앱’을 만들기로 한 사람은 이미 어느 프로젝트에 시간을 쓸지 안다. 그 사람이 매번 종료 화면에서 프로젝트를 찾아야 하면 분류를 빼먹기 쉽다.
+## 1. Why choose a project up front?
 
-| 하고 싶은 일 | 홈에서 하는 일 | 결과 |
+An idea can be worth capturing before it has a title or project. Someone planning to work on Neighborhood Map, however, already knows where that time belongs. Asking them to classify it every time they finish makes it easy to forget.
+
+| Intent | Home action | Result |
 | --- | --- | --- |
-| 일단 몰입하기 | **바로 시작** | 한 번에 미분류로 기록한다. 나중에 프로젝트를 지정할 수 있다. |
-| 하던 프로젝트에 시간 쓰기 | **프로젝트 선택 → 동네 지도 앱** | 두 번째 탭에서 해당 프로젝트로 기록을 시작한다. |
-| 새 프로젝트 만들기 | **프로젝트 선택 → 새 프로젝트 → 이름 입력 → 만들고 시작** | 프로젝트와 첫 기록을 함께 저장한다. 주간 목표는 나중에 정한다. |
-| 이전 몰입 재개하기 | **계속 몰입하기** 또는 **이어서 몰입** | 원래 세션에 새 구간을 추가한다. 프로젝트를 다시 묻지 않는다. |
+| Start now | Quick start | One tap opens an unassigned session. Assign a project later. |
+| Work on an existing project | Choose project → Neighborhood Map | The second tap starts tracking that project. |
+| Create a project | Choose project → New project → Enter name → Create and start | Save the project and first session together. Set a weekly goal later. |
+| Resume interrupted work | Resume or Resume focus | Append an interval to the existing session without asking for the project again. |
 
-두 번은 목록에 표시된 기존 프로젝트 기준이다. 검색·스크롤·새 프로젝트 입력은 별도다.
+The two-tap target assumes the project is visible. Searching, scrolling and entering a new name are extra actions.
 
-## 2. 화면과 문구
+## 2. Screens and wording
 
-### 홈
+### Home
 
-- 기존 불꽃과 코인, ‘바로 시작’의 위치 및 강조색을 유지한다. 그 위에 폴더 아이콘과 **프로젝트 선택**을 작은 글자 버튼으로 둔다. 실제 터치 영역은 iOS에서 높이 48pt, Android에서 높이 48dp 이상으로 확보한다.
-- 처음 실행해도 두 경로를 열어 둔다. 일정 정보가 부족하면 ‘무엇에 몰입할까요?’를 유지한다.
-- 마지막에 쓴 프로젝트는 목록 상단에만 올린다. ‘바로 시작’은 항상 미분류다. 사용자가 독서를 마친 뒤 바로 떠오른 아이디어까지 독서 시간으로 쌓이는 일을 막는다.
-- 일시정지·재개 대기·필수 업무·일정 전환 제안·여유 시간 0으로 일정 확인이 필요한 상태에서는 선택 버튼을 숨긴다. 기존 일정 확인과 몰입 유지 절차는 그대로 둔다.
+- Preserve the existing flame, coins and orange Quick start button. Add a smaller Choose project action with a folder icon above it. Provide at least 48 pt of touch height on iOS and 48 dp on Android.
+- Offer both routes on first launch. Keep “What would you like to focus on?” when schedule information is incomplete.
+- Show the last project at the top of the picker only. Quick start always creates an unassigned session so a new idea does not accidentally count toward the previous reading session.
+- Hide the picker during pauses, pending resumes, required tasks, switch suggestions and schedule review when no free time remains. Keep existing review and continue-focus rules.
 
-### 아래에서 열리는 프로젝트 목록
+### Project sheet
 
-**프로젝트로 시작**  
-원하는 프로젝트를 누르면 바로 몰입해요.
+**Start with a project**
 
-1. **최근 사용**에는 최근에 기록한 활성 프로젝트를 최대 3개 둔다. 같은 프로젝트는 한 번만 표시한다. 최근 기록이 없으면 이 구역을 생략한다.
-2. **다른 프로젝트**에는 나머지를 이름순으로 보여준다. 최근 사용이 없다면 ‘프로젝트’로 표시한다. 이번 주 목표가 없는 프로젝트도 포함한다.
-3. 각 행 오른쪽에 재생 아이콘과 ‘시작’을 둔다. 행 전체가 하나의 시작 버튼이다. 이름을 누르고 다시 확인할 필요가 없다.
-4. **＋ 새 프로젝트**는 목록 아래에서 바로 찾을 수 있게 둔다. 프로젝트가 많아지면 목록만 스크롤한다. 검색과 즐겨찾기는 사용성 확인 후 결정한다.
-5. 닫기, 바깥 누르기, 아래로 쓸어내리기, Android 뒤로 가기로 취소한다. 홈으로 돌아갈 때 기록은 생기지 않는다.
+Tap a project to start focusing immediately.
 
-목록을 열어 놓은 시간은 기록하지 않는다. 예를 들어 17시 58분에 열고 18시에 ‘동네 지도 앱’을 누르면 18시부터 계산한다.
+1. Show up to three distinct active projects under Recently used. Omit this group when empty.
+2. Sort the remaining projects by name under Other projects. Use Projects when there are no recents. Include projects without weekly goals.
+3. Put a play symbol and Start on the right. The entire row starts work without a confirmation.
+4. Keep New project accessible below the list. Scroll only the list. Decide on search and favorites after usability testing.
+5. Allow closing, tapping outside, swiping down or using Android Back to return home without creating a record.
 
-### 프로젝트가 없을 때
+Time in the sheet does not count. Opening it at 17:58 and tapping Neighborhood Map at 18:00 starts the session at 18:00.
 
-- 활성 프로젝트가 없으면 같은 위치에서 **첫 프로젝트의 이름을 정해 주세요**와 이름 입력칸을 바로 연다. 보관한 프로젝트만 있으면 ‘새 프로젝트’로 안내한다.
-- 이름은 앞뒤 공백을 뺀 뒤 1~80자로 제한한다. 기존 프로젝트 편집 화면과 같은 중복 판정을 쓴다. 비어 있으면 ‘만들고 시작’을 비활성화한다.
-- 같은 이름이 있으면 ‘이미 있는 프로젝트예요’와 **기존 프로젝트로 시작**을 표시한다. 보관 중인 이름이면 ‘이번 주에서 보관을 해제하거나 다른 이름을 입력해 주세요’라고 안내한다.
-- 이름만 받아 **만들고 시작**으로 저장한다. 목표·작업명·메모·색상은 요구하지 않는다. 작성 도중 취소해도 빈 프로젝트가 남지 않는다.
+### No active projects
 
-### 몰입 중과 기록 화면
+- Open a name field with “Name your first project.” If only archived projects exist, use New project.
+- Trim whitespace and require 1–80 characters. Use the editor's duplicate check. Disable Create and start when empty.
+- For a duplicate, show “This project already exists” and Start existing project. For an archived name, suggest restoring it under This week or using a different name.
+- Require only the name. Leave goals, task titles, notes and colors optional. Cancelling a draft leaves no empty project.
 
-- 선택한 경우에만 ‘몰입 중’ 위에 프로젝트명을 한 줄로 표시한다. 미분류는 기존 화면을 유지한다. 잔액, 타이머와 목표 진행률은 숨긴다.
-- 이름이 길면 홈에서 말줄임하고, 목록에서는 줄바꿈해 구분한다. 화면 읽기는 전체 이름과 동작을 ‘동네 지도 앱으로 몰입 시작’처럼 한 번에 전달한다. 목록을 닫으면 초점은 원래 버튼으로 돌아온다.
-- **목록 → 현재 몰입 기록 → 프로젝트 → 저장**으로 잘못 고른 프로젝트를 바로잡을 수 있다. 종료 시에도 수정할 수 있다. 수정하면 해당 세션의 모든 구간이 함께 옮겨진다. 시작 시각과 총시간은 유지한다. 다른 일을 새로 시작하려면 지금 몰입을 마친 뒤 시작한다.
-- 목록과 기록의 표시명은 사용자가 입력한 제목을 우선한다. 제목이 비어 있으면 ‘동네 지도 앱 몰입’처럼 현재 프로젝트명을 사용한다. 프로젝트도 없으면 ‘미분류 몰입’으로 표시한다. 자동 표시명을 제목에 복사하지 않는다.
+### During focus and in history
 
-## 3. 일정이 끼어들어도 프로젝트를 유지한다
+Show the chosen project on one line above the focusing state. Preserve the existing unassigned screen. Hide the balance, timer and goal progress in this proposal.
 
-18시에 동네 지도 앱을 시작하고 20시 30분까지 제안서를 보낸다. 제안서의 예상 소요 시간은 30분이고 21시 30분에 운동이 있다.
+Truncate long names on Home and wrap them in the list. Announce the complete name and action together, such as “Start focus on Neighborhood Map.” Return accessibility focus to the original button after dismissal.
 
-| 시각 | 사용자 행동 | 기록과 화면 |
+Correct a mistake under List → Current session → Project → Save or when finishing. Move every interval in that session without changing its start or duration. To begin different work, finish the current session first.
+
+Prefer the user's title in lists and records. If absent, derive “Neighborhood Map focus” from the current project name, or use “Unassigned focus.” Keep the stored title blank when deriving a label.
+
+## 3. Keep the project through interruptions
+
+Start Neighborhood Map at 18:00. A proposal is due at 20:30 and should take 30 minutes. Exercise starts at 21:30.
+
+| Time | Action | Record and screen |
 | --- | --- | --- |
-| 18:00 | 동네 지도 앱으로 시작 | 동네 지도 앱의 첫 구간을 연다. |
-| 20:00 | 제안서 알림을 보고 ‘할 일 시작’을 누른다 | 프로젝트 구간을 닫고 제안서를 별도 기록으로 시작한다. 알림만 보면 기존 몰입이 계속된다. |
-| 20:15 | 일찍 끝내고 ‘완료했어요’를 누른다 | 운동까지 1.25코인이 남는다. 제안서 15분을 동네 지도 앱에 더하지 않는다. |
-| 20:15 | ‘이어서 몰입’을 누른다 | 같은 프로젝트와 메모로 돌아와 두 번째 구간을 연다. |
-| 21:00 | 몰입을 마친다 | 동네 지도 앱 2시간 45분, 제안서 15분, 총기록 3시간이다. |
+| 18:00 | Start Neighborhood Map | Open its first interval. |
+| 20:00 | Tap Start task after the reminder | Close the project interval. Track the proposal separately. Reading the reminder alone leaves focus running. |
+| 20:15 | Finish early and tap Done | 1.25 coins remain before exercise. Keep the 15 minutes separate from the map project. |
+| 20:15 | Tap Resume focus | Open a second interval on the same project with the same note. |
+| 21:00 | Finish focus | Neighborhood Map has 2 h 45 min, the proposal has 15 min and the total is 3 h. |
 
-목표가 6코인이고 이전 기록이 없다면 동네 지도 앱은 이번 주 2.75코인 사용, 3.25코인 남음이다. 선택한 프로젝트나 주간 목표가 홈의 여유 시간을 바꾸지 않는다. 별빛 불꽃을 여는 조건도 그대로다.
+With a six-coin goal and no earlier work, Neighborhood Map has used 2.75 coins and has 3.25 left this week. Neither the selected project nor the weekly goal changes free time on Home. The original reward condition for the starlight flame stays the same.
 
-## 4. 기록을 지키는 규칙
+## 4. Protect records
 
-| 상황 | 결정 |
+| Situation | Decision |
 | --- | --- |
-| 목록을 연 사이 마감·취침·고정 일정 도래 | 프로젝트를 누르는 시점에 시작 가능 여부를 다시 계산한다. 시작할 수 없으면 새 기록을 만들지 않고 해당 일정 또는 일정 확인으로 돌아간다. |
-| 행을 연속으로 누르거나 두 프로젝트를 빠르게 누름 | 첫 유효 입력만 처리한다. 저장 중에는 다른 시작 동작을 막는다. 기존 세션이 있으면 그 화면을 연다. |
-| 시작 직전 프로젝트가 보관되거나 사라짐 | 목록을 갱신하고 다시 고르게 한다. 자동으로 미분류를 시작하지 않는다. |
-| 진행 중 이름 변경 또는 보관 | ID로 연결을 유지한다. 이름은 최신 명칭을 쓰며 기존 몰입은 해당 프로젝트로 재개하고 종료할 수 있다. 보관 프로젝트는 새 시작 목록에서 뺀다. |
-| 앱 종료와 재실행 | 선택창만 연 상태라면 저장된 새 기록이 없다. 시작이 저장됐으면 원래 프로젝트와 구간을 복구한다. |
-| 기기 저장 실패 | 프로젝트와 첫 기록 모두 저장되지 않는다. 입력한 이름을 유지하고 ‘저장하지 못했어요. 다시 시도해 주세요’를 표시한다. |
+| A deadline, bedtime or appointment arrives while the picker is open | Recheck eligibility at the tap. If blocked, create no record and return to the commitment or schedule review. |
+| Repeated taps on one or more projects | Accept the first valid input only. Block starts during the write. If a session exists, open it. |
+| A project disappears or is archived before the tap | Refresh the picker and request another choice. Never silently start unassigned work. |
+| Rename or archive during focus | Keep the stable ID and display the latest name. Permit resume and finish. Exclude archived projects from new starts. |
+| Quit and relaunch | A sheet alone saves nothing. A committed start restores its original project and interval. |
+| Storage failure | Save neither the new project nor its session. Keep the draft name and show “Could not save. Please try again.” |
 
-## 5. 개발 시 참고할 점
+## 5. Implementation notes
 
-- 기존 프로젝트 목록과 세션의 프로젝트 ID를 쓴다. 주간 목표가 없는 프로젝트도 독립적으로 존재한다. 시작 전에 고른 프로젝트를 별도 기본값으로 저장하지 않는다.
-- 홈에서 ‘바로 시작’을 보여주는 조건과 프로젝트 선택 조건을 공유한다. 일반 시작과 프로젝트 시작을 같은 함수에서 처리하고, 기존 호출은 프로젝트 ID의 기본값을 비워 둔다. 일정 상세의 예외 승인 경로는 기존 규칙을 유지한다.
-- 새 프로젝트와 첫 몰입을 같은 SQLite 저장 작업으로 처리한다. 임시 선택값과 입력 중인 이름은 화면에만 둔다. 기존 미분류 기록은 그대로 읽는다. 백업 형식 변경은 필요 없을 것으로 예상한다.
-- 최근 사용은 프로젝트에 연결된 기록의 마지막 구간 시작 시각을 기준으로 구한다. 수동 기록도 포함하며 실제로 작업한 시각을 쓴다. 수정 시각으로 순서가 바뀌지 않는다. 동률이면 이름순이다.
-- 앱의 홈, 시작 처리, 현재 몰입 행, 기록 표시명, 이번 주의 프로젝트 검증 규칙이 변경 대상이다. 코인 계산과 보상 로직은 유지한다.
+- Reuse existing projects and the session's project ID. Allow projects to exist without weekly goals. Never store the picker choice as a default for later starts.
+- Share eligibility checks with Quick start. Use one start function with an optional project ID that defaults to empty for old callers. Preserve the explicit schedule override path.
+- Write a new project and its first session in one SQLite operation. Keep draft name and selection in view state. Read old unassigned records unchanged. No backup format change is expected.
+- Determine recency from the latest interval start in each project's records, including manual entries. Use the actual work time. Editing should not reorder results. Break ties by name.
+- Update Home, start handling, the current focus row, derived titles and project validation in This week. Preserve coin calculations and reward logic.
 
-## 6. 개발 후 통과 조건
+## 6. Acceptance tests
 
-| 검증 | 기대 결과 |
+| Check | Expected result |
 | --- | --- |
-| 처음 사용하거나 직전에 프로젝트를 사용한 뒤 바로 시작 | 한 번에 미분류 한 건. 제목·권한·선택창 없음 |
-| 최근 목록에서 프로젝트 선택 | 두 번에 해당 ID로 한 건. 선택창을 살핀 시간 제외 |
-| 선택 취소와 새 이름 입력 취소 | 추가된 프로젝트와 세션 모두 0건 |
-| 새 이름·빈 이름·중복·보관된 이름 | 유효한 새 이름만 프로젝트와 세션을 각각 한 건 생성 |
-| 같은 행 연타, 다른 행 연속 탭, 저장 실패 후 재시도 | 진행 중 기록이 한 건을 넘지 않으며 빈 프로젝트가 남지 않음 |
-| 제목 없이 목록 및 기록 확인 | 프로젝트명으로 구분 가능하며 미분류와 혼동되지 않음 |
-| 필수 업무 전환, 완료, 재개, 앱 재실행 | 프로젝트 ID, 기존 메모와 두 구간 유지. 제안서 시간은 별도 집계 |
-| 잘못 선택한 프로젝트 A를 B로 정정 | A에서 빠진 시간만큼 B에 추가. 전체 기록 시간 불변 |
-| 목록을 연 채 시작 가능 시간 경과 | 보호된 일정을 우회하지 않음 |
-| 큰 글자·화면 읽기·동작 줄이기 | 이름과 ‘시작’의 의미를 전달하고 닫기 및 입력 버튼에 접근 가능 |
+| Quick start on first use or after a project | One unassigned session in one tap with no title, permission or picker prompt |
+| Choose a recent project | One record with its ID in two taps. Time spent choosing is excluded. |
+| Cancel selection or name entry | No new projects or sessions |
+| New, empty, duplicate and archived names | Only a valid new name creates one project and one session |
+| Repeated taps, competing rows and retries | At most one running session and no empty project |
+| Lists and history without a title | Project and unassigned work remain distinguishable |
+| Required task, completion, resume and relaunch | Original project ID, note and both intervals survive. Proposal time stays separate. |
+| Correct project A to B | B gains exactly what A loses. Total duration stays constant. |
+| Start window expires while choosing | Protected schedule rules still apply |
+| Large type, screen reader and reduced motion | Names, action, close and input controls remain accessible |
 
-### 먼저 검증할 질문
+### First usability study
 
-프로젝트를 누르면 즉시 기록된다는 점을 사용자가 예상할 수 있는가? 시안을 설명하지 않고 5명에게 ‘일단 시작하기’, ‘독서로 시작하기’, ‘잘못 고른 기록 수정하기’를 순서를 바꿔 가며 맡긴다. 별도 분석 SDK 없이 관찰자가 탭 수와 잘못된 시작을 기록한다.
+Can people anticipate that tapping a row immediately starts recording? Without explaining the design, give five participants three tasks in varied order. Ask them to start immediately, start Reading and correct an accidental assignment. An observer records tap counts and unintended starts without an analytics SDK.
 
-**제안 기준**은 5명 전원이 바로 시작을 한 번에, 4명 이상이 화면에 보이는 프로젝트를 두 번에 시작하는 것이다. 원치 않은 시작이 나오면 행의 ‘시작’ 표시를 먼저 보완하고, 그래도 혼동이 남으면 선택 후 확인하는 방식과 비교한다. 아직 사용자 검증은 진행하지 않았다.
+The proposed target is five of five starting immediately in one tap and at least four of five starting a visible project in two. If accidental starts occur, clarify the Start label first. If confusion persists, compare against explicit confirmation. This study had not been run at proposal time.

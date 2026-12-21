@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="ko">
+<html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Time Pocket · 메뉴바 아이콘 5종</title>
+<title>Time Pocket · Five menu bar icons</title>
 <style>
 :root{color-scheme:light;--paper:#faf9f6;--ink:#1d1e21;--quiet:#62646c;--rule:#dededb;--orange:#a15200;--size:16px;--time:13px}
 *{box-sizing:border-box}
@@ -59,18 +59,18 @@ footer{padding:18px 0 0;line-height:1.7}
 </defs></svg>
 <main data-state="focus" data-scale="1">
 <header><h1>Time Pocket</h1><small>MAC　 /　 MENU BAR ICONS</small></header>
-<nav><p class="label">메뉴바 아이콘 시안 5종</p><div class="controls">
-<div class="options" role="group" aria-label="타이머 상태" data-select="state">
-<button value="idle" aria-pressed="false">대기</button><button value="focus" aria-pressed="true">몰입 중</button><button value="paused" aria-pressed="false">일시정지</button></div>
-<div class="options" role="group" aria-label="크기" data-select="scale">
+<nav><p class="label">Five menu bar concepts</p><div class="controls">
+<div class="options" role="group" aria-label="Timer state" data-select="state">
+<button value="idle" aria-pressed="false">Idle</button><button value="focus" aria-pressed="true">Focusing</button><button value="paused" aria-pressed="false">Paused</button></div>
+<div class="options" role="group" aria-label="Scale" data-select="scale">
 <button value="1" aria-pressed="true">1×</button><button value="2" aria-pressed="false">2×</button></div>
 </div></nav>
 <div class="labels row label"><span>Design</span><span>Light</span><span>Dark</span></div>
-<section id="examples" aria-label="시안 비교"></section>
-<footer><p>기본 배율은 아이콘 16px, 경과 시간 13px입니다. 브라우저 배율 100%에서 비교해 보세요.</p><p>예시 화면이며 실제 앱 설정은 바뀌지 않아요.</p></footer>
+<section id="examples" aria-label="Compare the concepts"></section>
+<footer><p>Compare at 100% browser zoom. The default scale uses 16 px icons and a 13 px clock.</p><p>This historical preview does not change app settings.</p></footer>
 </main>
 <script>
-const entries=[['Pocket','시곗바늘을 담은 주머니'],['Orbit','원을 따라 움직이는 점'],['Fold','접힌 리본 모양의 모래시계'],['Focus','중심에 시선이 모이는 프레임'],['Flame','모바일의 불꽃을 담은 실루엣']];
+const entries=[['Pocket','A pocket with clock hands'],['Orbit','A dot moving along a circle'],['Fold','A folded ribbon hourglass'],['Focus','A frame around a focal point'],['Flame','The mobile flame in silhouette']];
 function icon(id,cls=''){return '<svg class="'+cls+'" aria-hidden="true"><use href="#'+id+'"/></svg>'}
 function sample(id,mode){
   return '<div class="snippet '+mode+'"><div class="clock">'+icon(id)+'<span class="pause">Ⅱ</span><span class="elapsed">00:24:18</span></div><div class="context">'+icon('battery','battery')+icon('wifi')+'<span>10:22</span></div></div>';

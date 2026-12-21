@@ -1,259 +1,225 @@
 # Time Pocket for Mac
 
-메뉴바 앱 기획안 · v1.0 · 2026.12.20 · 독립 실행형 검토안
+Menu bar app proposal v1.0 · December 20, 2026 · Standalone edition
 
-## 01  제품 원칙
+> **Historical proposal.** This plan describes a single timer and a session clock in the menu bar. Mac 1.2.0 enables parallel timers and today's total by default. See the [current Mac guide](../mac/README.md) for shipped behavior.
 
-작업하던 앱을 그대로 둔 채 프로젝트를 고르면 몰입이 시작된다. 다른 프로젝트를 누르면 이전 기록이 저장되고 새 타이머가 바로 돈다.
+## 01. Product principles
 
-[메뉴바 전환 시안](./TimePocket-Mac-Preview-v1.0.html)에서 예시 데이터로 시작·전환·취소를 체험할 수 있다. 새로 열면 초기화된다.
+Choose a project while staying in the app where you work. Selecting another project saves the previous session and immediately starts a new timer.
 
-### 시작과 전환에 필요한 조작
+Try starting, switching and undoing a switch in the [menu bar prototype](TimePocket-Mac-Preview-v1.0.html). The prototype uses sample data and resets when reopened.
 
-| 경로 | 사용자 동작 | 결과 |
+| Path | Action | Result |
 | --- | --- | --- |
-| 메뉴바 | 상단 아이콘 → 프로젝트 행 | 닫힌 상태에서 두 번, 열려 있으면 한 번 |
-| 직접 단축키 | 지정한 키 조합 한 번 | 현재 앱에서 프로젝트를 시작하거나 전환 |
-| 몰입 마치기 | 패널에서 ‘마치기’ 한 번 | 저장 즉시 대기 상태로 복귀. 필수 입력 없음 |
+| Menu bar | Click the icon and a project row | Two clicks from closed, one from open |
+| Direct shortcut | Press the assigned key combination | Start or switch without leaving the current app |
+| Finish | Click Finish in the panel | Save and return to idle with no required fields |
 
-### 독립 실행
+Run on one Apple Silicon Mac without a network connection or account. Store projects and records locally. The Mac and iPhone do not read or write each other's data.
 
-Apple Silicon 맥 한 대에서 계정과 인터넷 없이 사용한다. 프로젝트와 기록은 이 맥에만 저장하고, 아이폰과는 서로 읽거나 쓰지 않는다.
+## 02. Everyday use
 
-## 02  매일 반복하는 세 가지 동작
+Start work, change projects when the task changes and review the day before leaving.
 
-몰입을 시작하고, 일의 흐름이 바뀔 때 프로젝트를 전환하고, 하루를 마칠 때 어디에 시간을 썼는지 확인한다.
-
-### 대표 사용 상황
-
-| 상황 | 조작 | 완료 기준 |
+| Situation | Action | Success condition |
 | --- | --- | --- |
-| 코딩 시작 | 편집기에서 단축키로 ‘개발’ 시작 | 편집기 포커스 유지. 메뉴바에 00:00:00이 표시되고 초가 증가한다. |
-| 갑자기 회의 시작 | 패널에서 ‘회의’ 행 클릭 | 개발 기록 종료와 회의 시작이 같은 시각에 처리된다. |
-| 회의가 끝난 뒤 | 다시 ‘개발’ 행 클릭 | 새 개발 기록이 0초에서 시작한다. 이전 기록은 오늘 합계에 남는다. |
-| 퇴근 전 정리 | 마치기 → 기록 → 오늘 | 프로젝트별 합계와 개별 구간이 일치한다. 잘못 분류한 기록을 옮길 수 있다. |
+| Start coding | Use the Development shortcut | The editor keeps focus. The menu bar counts up from 00:00:00. |
+| A meeting starts | Click Meeting | Development ends at the instant Meeting starts. |
+| Return to code | Click Development | A fresh session starts at zero. Earlier work stays in today's total. |
+| End the day | Finish, then open History and Today | Totals match the intervals. Incorrectly assigned sessions can move. |
 
-### 기능별 우선순위
+### Priorities
 
-| 단계 | 포함하는 기능 |
+- First version. Provide a menu bar timer, full-row starts, one active project, pause, resume, finish, instant switching, undo, unassigned work and project creation, renaming, ordering and archiving.
+- Before release. Check custom shortcuts, day through lifetime history, corrections, local backup and restore, sleep and crash recovery, and optional login launch.
+- Possible follow-ups. Rank weekly goals, project search, manual entries, CSV export and secondary-click actions by observed friction.
+- Outside v1.0. Defer iPhone sync and import, accounts, servers, calendars, automatic task planning, activity monitoring, rewards and concurrent timers.
+
+On first launch, open an empty panel once with New Project and Start without a project. Avoid sample records and permission prompts. Subsequent login launches should stay quietly in the menu bar.
+
+## 03. Show the current session in the menu bar
+
+A short clock communicates state. Keep the project name optional and the daily total in the panel.
+
+| State | Menu bar | Panel |
+| --- | --- | --- |
+| Idle | Timer outline | Today's total, ordered projects, daily times, Add and an unassigned start |
+| Running | Dot and 00:24:18 | Project, session time, today's total, Pause and Finish above the unchanged list |
+| Paused | Pause and 00:24:18 | Frozen clock, pause reason if automatic, Resume and Finish |
+| Review required | Warning and frozen time | Confirm the end or retry saving before writing a new record |
+
+### Proposed panel dimensions
+
+| Area | Behavior |
 | --- | --- |
-| 첫 버전 필수 | 메뉴바 타이머, 전체 행 클릭, 단일 몰입, 일시정지·재개·마치기, 즉시 전환과 전환 취소, 미분류 시작, 프로젝트 생성·이름 변경·정렬·보관. |
-| 출시 전 검증 | 사용자 지정 단축키, 오늘·주·월·전체 기록, 기록 정정, 로컬 백업과 복원, 잠자기·비정상 종료 복구, 로그인 시 실행 옵션. |
-| 다음 버전 후보 | 주간 목표, 프로젝트 검색, 수동 기록 추가, CSV 내보내기, 메뉴바 우클릭 조작. 실제 사용에서 반복되는 불편을 보고 순서를 정한다. |
-| 이번 범위에서 제외 | 아이폰 동기화와 데이터 가져오기, 계정, 서버, 캘린더, 할 일 자동 배치, 자동 활동 추적, 보상, 여러 타이머의 동시 실행. |
+| Frame | Start at 348 pt wide and up to 560 pt high, adapting to available space. Keep header and active controls fixed. Scroll the list and prioritize access on small displays. |
+| Header | Time Pocket text on the left, History and Settings on the right. Omit decorative marks and large characters. Put Quit Time Pocket in Settings. |
+| Time | Use tabular digits, 42 pt for the session and 14 pt for today. Emphasize only the daily total while idle. |
+| Rows | At 40 pt per row, aim to show seven projects while idle and at least five during work. Place names left and today's time right. The whole row starts work in one action. |
 
-### 첫 실행
+### Compact displays and screen sharing
 
-처음에는 빈 목록과 ‘새 프로젝트’, ‘프로젝트 없이 시작’을 보여준다. 샘플 기록이나 권한 요청은 없다. 앱을 처음 열면 패널이 한 번 열리고, 이후 로그인 시 실행하면 조용히 메뉴바에만 나타난다.
+Hide project names in the menu bar by default. When enabled, limit names to six characters and truncate longer ones. If a camera housing or other items obscure the icon, use the panel shortcut or reopen the app.
 
-## 03  메뉴바에는 이번 몰입 시간을 표시한다
+## 04. Keep favorite projects in place
 
-상단의 짧은 숫자로 현재 상태를 확인한다. 오늘 합계와 프로젝트명은 패널에서 확인하고, 필요할 때만 상단에 이름도 표시한다.
+Preserve manual order as the list grows. Attach shortcuts to project IDs so recent activity and renaming never move a familiar target.
 
-### 메뉴바 표시 규칙
-
-| 상태 | 상단 표시 예시 | 패널에서 보이는 내용 |
-| --- | --- | --- |
-| 대기 | 타이머 윤곽 아이콘 | 오늘 누적, 프로젝트 순서, 각 프로젝트의 오늘 사용 시간, 추가, 미분류 시작. |
-| 몰입 중 | 점 표시   00:24:18 | 현재 프로젝트와 이번 몰입 시간, 오늘 누적, ‘잠시 멈추기’와 ‘마치기’. 아래 목록은 그대로 둔다. |
-| 일시정지 | 일시정지   00:24:18 | 멈춘 숫자와 ‘잠시 멈춤’, ‘계속하기’와 ‘마치기’. 자동 일시정지는 원인도 표시한다. |
-| 확인 필요 | 주의 표시와 멈춘 시간 | 종료 시각 확인 또는 저장 재시도를 먼저 안내한다. 해결되기 전에는 새 기록을 쓰지 않는다. |
-
-### 패널 구성과 크기 제안
-
-| 영역 | 규칙 |
+| Input | Behavior |
 | --- | --- |
-| 전체 | 기본 너비 348pt, 최대 높이 560pt 이내에서 화면 여유에 맞춘다. 헤더와 진행 중 조작은 고정하고 목록만 스크롤한다. 작은 화면에서는 높이보다 조작 접근을 우선한다. |
-| 헤더 | 왼쪽은 Time Pocket 텍스트, 오른쪽은 기록과 설정. 로고 앞 장식과 큰 캐릭터는 생략한다. 설정에는 ‘Time Pocket 종료’를 둔다. |
-| 시간 | 이번 몰입 시간은 42pt, 오늘 누적은 14pt로 제안한다. 숫자 폭을 고정해 갱신할 때 위치가 흔들리지 않게 한다. 대기 중에는 오늘 누적만 강조한다. |
-| 목록 | 한 줄 높이 40pt를 기준으로 첫 화면에 대기 7개, 몰입 중 5개 이상을 목표로 한다. 왼쪽에 이름, 오른쪽에 오늘 사용 시간을 둔다. 재생 아이콘과 별도 시작 단계는 없다. |
+| Click | The name, time and whitespace work identically. Mark the running project. Selecting it again leaves its timer untouched. |
+| Drag | Start dragging after 5 pt of movement. Show an insertion line and scroll near edges. A drag cannot start a timer. Cancel or drop outside to restore the original order. |
+| Add | Open a name field in the panel. Return creates and starts, Add Only saves without starting, Escape cancels. Return completes Korean input composition before submission. |
+| Name and order | Trim whitespace and accept 1–80 characters. For duplicates, point to the existing project or restore action. Append new and restored items. Truncate long labels at the end and show the full text on hover. |
+| Manage | Use secondary click or Settings to rename, move, archive or bind shortcuts. Finish a running or paused project before archiving it. Preserve past records. |
 
-### 좁은 메뉴바와 화면 공유
+### Keyboard access
 
-메뉴바의 프로젝트명 표시는 기본으로 끈다. 켜면 최대 6자까지 표시하고 긴 이름은 줄인다. 노치나 다른 아이콘 때문에 메뉴바 항목이 가려지면 등록한 패널 단축키 또는 앱 재실행으로 같은 패널을 연다.
+Use Up, Down and Return to select and start. Tab reaches each control. Escape and outside clicks close only the panel. Global shortcuts start unassigned. Control-Shift-1 could start Development and should still work after renaming and reordering.
 
-## 04  자주 쓰는 프로젝트는 제자리에
+Allow separate bindings for opening the panel, pausing or resuming, and finishing. Remove project bindings when archived. On a conflict, keep the old setting and request another combination.
 
-프로젝트가 늘어도 손이 기억하는 위치를 지킨다. 최근 사용 순으로 자동 정렬하지 않고, 단축키는 프로젝트 자체에 연결한다.
+### Visual and accessibility rules
 
-### 프로젝트 목록의 동작
+Follow system light and dark modes. Use orange as an accent and radii of 8–12 pt. Convey state through text and shape as well as color. VoiceOver should announce the project and action result without reading every timer tick.
 
-| 입력 | 처리 방식 |
-| --- | --- |
-| 행 클릭 | 이름, 시간, 빈 공간 어디를 눌러도 같은 동작이다. 진행 중인 행은 ‘몰입 중’으로 구분하고 다시 눌러도 타이머를 초기화하지 않는다. |
-| 드래그 | 행을 5pt 이상 움직이면 끌기로 전환한다. 놓을 위치를 선으로 표시하고 가장자리에서 스크롤한다. 드래그로 타이머가 켜지지 않는다. 취소하거나 목록 밖에 놓으면 원래 순서로 돌아간다. |
-| 추가 | ‘+ 추가’를 누르면 같은 패널에 이름 입력칸이 열린다. Return은 ‘만들고 시작’, ‘추가만’은 생성만 한다. 한글 조합 중 Return은 글자 입력을 먼저 마치고, Esc는 취소한다. |
-| 이름과 순서 | 공백을 정리한 뒤 1~80자를 허용한다. 중복 이름이면 기존 항목이나 보관 해제를 안내한다. 새 항목과 복원 항목은 맨 아래에 놓는다. 긴 이름은 끝을 줄이고 포인터를 올리면 전체 이름을 보여준다. |
-| 관리 | 행의 보조 클릭 또는 설정에서 이름 변경·위아래 이동·보관·단축키 지정을 제공한다. 진행 또는 일시정지 중인 프로젝트는 마친 뒤 보관한다. 보관해도 과거 기록은 유지한다. |
+## 05. Switch immediately
 
-### 키보드 경로
+Track one project at a time. Switch without confirmation and offer a short opportunity to undo.
 
-| 범위 | 입력 예시 | 동작과 제한 |
+| State | Action | Result |
 | --- | --- | --- |
-| 패널 안 | 위·아래, Return, Esc | 행을 이동하고 시작한다. Esc와 바깥 클릭은 패널만 닫는다. Tab으로 모든 조작에 접근한다. |
-| 전역 | Control + Shift + 1 | 개발 시작 또는 전환 예시. 기본은 미지정이다. 이름 변경과 정렬 후에도 같은 프로젝트에 연결한다. |
-| 전역 | 사용자 지정 | 패널 열기, 일시정지·재개, 마치기에도 각각 지정할 수 있다. 보관 시 연결 해제. 충돌하면 기존 설정을 유지하고 다시 받는다. |
+| Idle | Select A | Create a session and first interval for A. Close the panel. |
+| A running | Select A again | Keep the same session and interval. |
+| A running | Pause | Close the interval. Leave the session and panel open. |
+| A paused | Resume or select A | Append an interval to A and close the panel. Exclude the pause. |
+| A running or paused | Select B or Unassigned | Finish A and start B. Preserve the last interval end if A was paused. |
+| Running or paused | Finish | Save and return to idle. Leave the panel open with Saved · Edit for four seconds. A keyboard finish should not open the panel. |
+| Any | Close the panel | Leave the timer unchanged. Apply the same rules to unassigned sessions. |
 
-### 시각과 접근성
+### Undo a switch
 
-시스템의 라이트·다크 모드 설정에 맞추되 주황색을 강조색으로 사용한다. 모서리는 8~12pt로 제안한다. 상태는 글자와 모양으로도 구별한다. VoiceOver는 프로젝트와 조작 결과를 읽고, 매초 자동으로 읽지 않는다.
+Close the panel on switching and display the new timer. Reopen within ten seconds to see Undo Development to Meeting. Expire the action at the next state change, edit, sleep, relaunch or timeout.
 
-## 05  다른 프로젝트를 누르면 바로 전환
+If A was running, remove B and credit the elapsed time since the switch back to A. If A was paused, remove B and return A to its previous paused state. After expiry, allow reassignment of B in History.
 
-한 번에 한 프로젝트만 시간을 기록한다. 바꾸는 순간에는 확인창을 띄우지 않고, 잘못 눌렀을 때 되돌릴 방법을 남겨 둔다.
+### Repeated inputs and failed writes
 
-### 상태별 동작표
+Use the same event timestamp to close the previous session and start the next. Ignore key repeats and duplicate commands during a save. On a failed switch, keep A and show “Could not switch. Please try again.”
 
-| 현재 상태 | 입력 | 다음 상태와 저장 결과 |
+## 06. Separate session time from today's total
+
+Returning to a project after a switch starts at zero. Resuming after a pause continues the same session.
+
+| Location | Counted time | Example |
 | --- | --- | --- |
-| 대기 | A 선택 | A의 새 기록과 첫 구간을 만들고 패널을 닫는다. |
-| A 진행 중 | A 다시 선택 | 아무것도 바꾸지 않는다. 새 기록이나 구간을 만들지 않는다. |
-| A 진행 중 | 잠시 멈추기 | 마지막 구간을 닫고 A 기록은 열린 채로 둔다. 패널은 유지한다. |
-| A 일시정지 | 계속하기 또는 A 선택 | 기존 A 기록에 구간을 추가하고 패널을 닫는다. 쉬었던 시간은 빠진다. |
-| A 진행·일시정지 | B 또는 미분류 선택 | A를 마치고 B의 새 기록을 시작한다. A가 멈춰 있었다면 마지막 구간 끝은 바꾸지 않는다. |
-| 진행·일시정지 | 마치기 | 즉시 저장하고 대기로 돌아간다. 패널을 열어 두고 4초간 ‘저장됨 · 수정’을 제공한다. 키로 마치면 패널을 강제로 열지 않는다. |
-| 어떤 상태든 | 패널 닫기 | 타이머에 변화가 없다. 프로젝트 없는 기록도 같은 규칙을 적용한다. |
+| Menu and large clock | All active intervals in this session, even across midnight | 00:24:18 |
+| Today | All focus since local midnight including current and unassigned work | 01:17:18 |
+| Project row | Today's time assigned to that ID, including its open interval | 54 min |
+| History detail | Actual starts, ends and durations inside the selected period, excluding pauses | 54 min 18 s |
 
-### 전환 직후의 안전장치
+### Worked example
 
-전환하면 패널을 닫고 메뉴바에 새 타이머를 표시한다. 10초 안에 다시 열면 ‘개발 → 회의 전환 취소’가 상단에 나타난다. 다음 상태 변경, 기록 편집, 잠자기, 앱 재실행 또는 10초 경과 시 이 동작을 없앤다.
-
-### 취소할 때 시간을 처리하는 법
-
-A가 진행 중이었다면 B를 없애고 전환 이후의 시간도 A에 이어 붙인다. A가 멈춰 있었다면 B를 없애고 A를 멈춘 시점 그대로 복구한다. 취소 기한이 지난 뒤에는 기록 화면에서 B의 프로젝트를 정정할 수 있다.
-
-### 연타와 오류
-
-클릭이나 단축키 입력 시각 하나를 이전 몰입의 끝과 다음 몰입의 시작에 쓴다. 키 반복은 무시하고 저장 중 겹친 명령은 중복 실행하지 않는다. 전환 저장에 실패하면 A를 유지하고 ‘전환하지 못했어요. 다시 시도해 주세요’를 표시한다.
-
-## 06  이번 몰입과 오늘 누적을 구분한다
-
-다른 프로젝트를 거쳐 같은 프로젝트로 돌아오면 0초부터 센다. 잠시 멈췄다 재개하면 이전 시간에 이어서 센다.
-
-### 숫자마다 다른 집계 범위
-
-| 위치 | 포함하는 시간 | 표시 |
-| --- | --- | --- |
-| 상단과 큰 타이머 | 현재 기록 안에서 실제로 몰입한 모든 구간. 날짜가 바뀌어도 이어진다. | 00:24:18 |
-| 오늘 누적 | 현지 자정부터 지금까지의 전체 몰입. 현재 진행 구간과 미분류도 포함한다. | 01:17:18 |
-| 프로젝트 행 | 같은 기간 중 해당 프로젝트 ID에 배정한 시간의 합계. 현재 구간을 포함한다. | 54분 |
-| 기록 상세 | 선택한 기간에 포함된 실제 구간의 시작·끝과 합계. 멈춘 시간은 제외한다. | 54분 18초 |
-
-### 같은 날의 기록 예시
-
-| 시각 | 이벤트 | 이번 몰입 | 오늘 누적 |
+| Time | Event | Session | Today |
 | --- | --- | --- | --- |
-| 09:00 | 개발을 시작한다. | 00:00:00 | 00:00:00 |
-| 09:30 | 회의를 눌러 바로 전환한다. | 00:00:00 | 00:30:00 |
-| 09:53 | 다시 개발을 누른다. | 00:00:00 | 00:53:00 |
-| 10:03 | 잠시 멈춘다. | 00:10:00 | 01:03:00 |
-| 10:08 | 5분 뒤에 계속한다. | 00:10:00 | 01:03:00 |
-| 10:22:18 | 14분 18초 더 몰입한다. | 00:24:18 | 01:17:18 |
+| 09:00 | Start Development | 00:00:00 | 00:00:00 |
+| 09:30 | Switch to Meeting | 00:00:00 | 00:30:00 |
+| 09:53 | Return to Development | 00:00:00 | 00:53:00 |
+| 10:03 | Pause | 00:10:00 | 01:03:00 |
+| 10:08 | Resume after five minutes | 00:10:00 | 01:03:00 |
+| 10:22:18 | Work another 14 min 18 s | 00:24:18 | 01:17:18 |
 
-### 표시와 합산
+Development takes 54 min 18 s and Meeting takes 23 min. The total is 1 h 17 min 18 s. Truncate partial minutes only after summing. Show zero as 0 min and 1–59 seconds in seconds. Never add the already rounded row labels.
 
-개발 54분 18초와 회의 23분을 더하면 총 1시간 17분 18초다. 목록은 합산 후 분 미만을 버린다. 0초는 0분, 1~59초는 초로 표시한다. 개별 행에 보이는 값을 다시 합산하지 않는다.
+### Midnight and time zones
 
-### 자정과 시간대
+A session from 23:50 to 00:20 lasts 30 minutes, of which 20 belong to today. Store absolute timestamps and split at actual local midnights. A time-zone change can redistribute work across dates while preserving its duration.
 
-23:50부터 00:20까지 이어서 몰입하면 이번 몰입 시간은 30분, 오늘 누적은 20분이다. 구간은 절대 시각으로 보관하고 표시 시간대의 실제 자정 경계로 나눈다. 시간대가 바뀌면 날짜별 분포가 달라져도 총 길이는 유지한다.
+## 07. Sleep and recovery
 
-## 07  맥북 덮개를 닫은 밤은 어떻게 셀까?
+Pause automatically on system sleep and wait for an explicit resume on wake. Locking the display alone keeps the timer running.
 
-기본안은 시스템이 잠자기에 들어갈 때 자동으로 멈추고, 깨어나면 사용자가 직접 이어 가는 방식이다. 화면 잠금만으로는 멈추지 않는다.
-
-### 사용자가 돌아왔을 때 보이는 결과
-
-| 사건 | 기록 처리 | 다음 화면 |
+| Event | Storage behavior | What appears next |
 | --- | --- | --- |
-| 패널 닫기·앱 전환 | 기존 상태를 유지한다. 다른 앱으로 이동해도 시간이 흐른다. | 메뉴바에는 이번 몰입 시간이 계속 보인다. |
-| 화면 잠금·디스플레이 꺼짐 | 시스템이 깨어 있는 동안은 계속 기록한다. 독서나 회의처럼 입력 없는 활동을 고려한다. | 별도 질문 없이 진행 중으로 표시한다. |
-| 시스템 잠자기 | 진행 구간을 닫고 멈춘 이유를 저장한다. 이미 멈췄다면 아무것도 바꾸지 않는다. | 깨우면 ‘잠자기로 멈췄어요’와 ‘계속하기’, ‘마치기’를 표시한다. |
-| 직접 앱 종료 | 진행 중이면 구간을 닫아 일시정지로 보관한다. 종료와 몰입 마치기를 구분한다. | 다음 실행에서 멈춘 시간으로 복귀한다. 로그인으로 실행해도 자동 재개하지 않는다. |
-| 강제 종료·재부팅 | 열린 구간이 남았으면 확인된 마지막 타이머 시각을 기본 종료 후보로 둔다. 앱이 꺼진 동안의 시간은 임의로 더하지 않는다. | ‘마지막으로 확인한 시각은 14:32예요’와 ‘여기까지 저장’, ‘시각 수정’을 제공한다. |
-| 시계 변경·비정상 구간 | 종료가 시작보다 이르거나 경과 시간과 시스템 시각이 크게 다르면 저장을 보류한다. | 문제가 있는 구간과 확인된 길이를 보여준다. 검토 후 저장한다. |
+| Close panel or change apps | Keep the current state | Session clock continues in the menu bar |
+| Lock screen or turn off display | Continue while the Mac is awake to support reading and meetings | No prompt |
+| System sleep | Close the running interval and save the reason. Do nothing if already paused. | Paused for sleep, Resume and Finish |
+| Normal quit | Pause a running session and preserve it | Reopen paused, including after login launch |
+| Force quit or reboot | Suggest the last confirmed time for an open interval. Do not assume work during downtime. | Last confirmed at 14:32, Save up to here and Edit time |
+| Clock change or invalid interval | Hold a write if the end precedes the start or elapsed and wall time disagree sharply | Show the interval and confirmed duration for review |
 
-### 복구에 필요한 최소 정보
+### Recovery information
 
-몰입 중에만 약 60초 간격으로 마지막 확인 시각을 로컬에 남기는 방안을 검증한다. 주기 실행이 늦어질 수 있으므로 이 시각은 제안값이다. 잠자기 전 저장을 놓쳤거나 시각이 불분명하면 복구 화면에서 실제 끝을 수정한다.
+While running, try recording a local checkpoint roughly every 60 seconds. Scheduling can slip, so treat the checkpoint as a suggestion. If a pre-sleep save was missed or timing is uncertain, allow the actual end to be corrected.
 
-### 검증 시나리오
+### Acceptance example
 
-14:00에 시작해 14:20에 맥이 잠들고 15:00에 깨어났다면 타이머는 20분에서 멈춰 있어야 한다. 15:05에 재개해 15:15에 마치면 저장되는 시간은 30분이다.
+Start at 14:00, sleep at 14:20 and wake at 15:00. The clock should still show 20 minutes. Resume at 15:05 and finish at 15:15 to save 30 minutes.
 
-## 08  기록 창에서 프로젝트별 시간을 비교한다
+## 08. Compare projects in History
 
-메뉴바 패널은 시작과 전환에 집중한다. 사용 내역 비교와 수정은 ‘기록’을 눌렀을 때 열리는 별도 창에서 처리한다.
+Keep starts and switches in the menu panel. Open a separate window for comparisons and corrections.
 
-### 기록 창의 세 영역
-
-| 영역 | 기본 동작 |
+| Area | Default behavior |
 | --- | --- |
-| 기간 | 처음에는 오늘을 연다. 하루·한 주·한 달·전체를 선택하고 이전·다음·현재로 이동한다. 주는 월요일부터 일요일까지다. 미래 기간으로 이동하지 않는다. |
-| 프로젝트별 시간 | 선택 기간의 총시간과 건수를 상단에 표시한다. 아래는 사용 시간 내림차순이며 미분류는 마지막이다. 막대 길이와 비율은 전체 대비 비중이다. 시작 목록 순서에는 영향을 주지 않는다. |
-| 프로젝트 상세 | 행을 고르면 기록을 최근순으로 보여준다. 각 기록을 펼쳐 시작·종료, 일시정지 전후 구간, 시간, 메모를 확인한다. 상세를 닫아도 기간과 목록 위치를 유지한다. |
+| Period | Begin on Today. Offer day, week, month and all time with previous, next and current navigation. Weeks run Monday through Sunday. Prevent future navigation. |
+| Projects | Show total time and session count above rows sorted by duration, with Unassigned last. Bar length and percentage show share of total. Keep the start list order unchanged. |
+| Detail | Show newest sessions first. Expand to see start and end times, intervals before and after pauses, duration and notes. Keep the period and scroll position when closing detail. |
 
-### 종료한 기록의 수정 규칙
+### Editing completed sessions
 
-| 수정 | 처리와 예외 |
+- Reassign every interval in the session together. Allow moving back to Unassigned. Confirm that the total duration stays constant.
+- Reject ends at or before the start, future times and overlaps with another interval. Show the conflicting project and time, keep the entered values and include dates for overnight intervals.
+- Edit optional notes in History. Confirm deletion with project name and duration. Running records are read-only until finished.
+- For empty periods, show “No records in this period” and Go to Today. Hide ratios and bars at zero. Keep archived projects with records visible and marked.
+
+### Example correction
+
+Reassign the 23-minute Meeting to Writing. Development still has 54 min 18 s, Writing has 23 min and the total remains 1 h 17 min 18 s. Splitting a session across multiple projects is a future consideration.
+
+## 09. Keep storage separate from the interface
+
+Start with Apple Silicon and macOS 14 or later. Use Swift and SwiftUI. Validate menu interaction and time accuracy early.
+
+| Component | Proposed responsibility |
 | --- | --- |
-| 프로젝트 변경 | 한 기록의 모든 구간을 함께 옮긴다. 미분류로 돌릴 수도 있다. 프로젝트를 새로 고른 뒤 전체 시간이 변하지 않았는지 확인한다. |
-| 시각 변경 | 시작과 같거나 더 이른 종료 시각, 미래 시각, 다른 구간과의 중복을 막는다. 충돌하는 프로젝트와 시간을 보여주고 입력을 유지한다. 자정을 넘어가는 구간은 날짜까지 입력한다. |
-| 메모와 삭제 | 메모는 선택 사항이며 기록 창에서만 편집한다. 삭제는 프로젝트명·길이를 표시하고 확인을 받는다. 진행 중인 기록은 읽기만 가능하고 마친 뒤 편집한다. |
-| 기록이 없을 때 | ‘이 기간에는 기록이 없어요’와 ‘오늘로’를 표시한다. 총시간이 0이면 비율과 막대를 생략한다. 보관한 프로젝트도 기록이 있으면 보관 표시를 붙여 포함한다. |
+| Menu and panel | Start with the window style of MenuBarExtra. If dismissal, shortcut opening or focus restoration is unreliable, evaluate NSStatusItem with NSPopover. See references 1 and 2. |
+| Timer | Serialize start, pause, resume, switch and finish. Derive elapsed time from actual intervals and the clock. Only the display updates each second. |
+| System | Observe NSWorkspace sleep and wake events. Use SMAppService for optional login launch, off by default. Explain denied permissions and shortcut conflicts in Settings. See references 3–5. |
+| Storage | Place SQLite in the app's Application Support folder. Apply each transition in one transaction before updating the interface. Prevent duplicate instances and duplicate open intervals. |
 
-### 정정 예시
+### Minimum stored data
 
-회의로 기록한 23분을 문서 작업으로 정정하면 개발 54분 18초와 문서 작업 23분이 남는다. 전체는 1시간 17분 18초로 같다. 기록 일부만 다른 프로젝트에 배정하는 기능은 추후 검토한다.
-
-## 09  로컬 저장과 화면을 분리한다
-
-Apple Silicon과 macOS 14 이상을 첫 검증 대상으로 제안한다. 앱은 Swift와 SwiftUI로 구성하고, 메뉴바 동작과 기록의 정확성을 먼저 검증한다.
-
-### 구성 요소와 책임
-
-| 구성 | 역할과 결정 기준 |
+| Item | Values and constraints |
 | --- | --- |
-| 메뉴바와 패널 | MenuBarExtra의 window 스타일로 시작한다. 입력 후 패널 닫기, 단축키로 열기, 이전 앱에 포커스 돌려주기가 불안정하면 NSStatusItem과 NSPopover 조합을 검증한다. [1, 2] |
-| 타이머 | 시작·일시정지·재개·전환·마치기를 한 곳에서 직렬 처리한다. 경과 초를 계속 더하는 대신 실제 구간과 현재 시각의 차이를 계산한다. 표시만 초 단위로 갱신한다. |
-| 시스템 연동 | NSWorkspace의 잠자기·깨우기 알림을 사용한다. 로그인 시 실행은 SMAppService로 연결하고 기본값은 끈다. 거부 상태와 단축키 등록 충돌은 설정에서 설명한다. [3, 4, 5] |
-| 저장소 | 앱 전용 Application Support에 SQLite 파일을 둔다. 상태 전환을 한 트랜잭션으로 기록하고 성공 후 화면에 반영한다. 다중 실행과 중복된 열린 구간을 막는다. |
+| Project | Stable ID, name, order and archive state. Renames preserve relationships. |
+| Session and intervals | Session ID, optional project ID, state, note, starts and ends, pause reason and last confirmed time. At most one active session and one open interval. |
+| Preferences | Project shortcuts, time zone, login launch and name visibility. Do not collect typed content or lists of running apps. |
+| Manual backup | Versioned Mac-specific JSON. Export or restore only while idle. Check format, IDs and overlaps. Confirm counts and replacement scope. Preserve current data on failure. |
 
-### 첫 버전에서 보관할 데이터
+Mac and iPhone totals remain independent even when used simultaneously. The user selects where to save unencrypted backups. Accounts, servers, transport and conflict handling belong in a separate sync proposal.
 
-| 항목 | 필수 값과 보존 규칙 |
-| --- | --- |
-| 프로젝트 | 고유 ID, 이름, 순서, 보관 여부. 이름이 바뀌어도 기록 연결은 유지한다. |
-| 몰입 기록과 구간 | 기록 ID, 프로젝트 ID 또는 미분류, 상태, 메모, 구간별 시작·끝, 멈춘 이유, 마지막 확인 시각. 활성 기록과 열린 구간은 각각 최대 하나다. |
-| 환경설정 | 프로젝트별 키 조합, 시간대, 로그인 실행, 상단 이름 표시. 키 입력 내용과 실행 앱 목록은 수집하지 않는다. |
-| 수동 백업 | 버전을 붙인 Mac 전용 JSON으로 내보낸다. 대기 상태에서만 백업·복원한다. 복원 전 형식, ID, 구간 겹침을 검사하고 건수와 교체 범위를 확인받는다. 실패하면 기존 데이터를 유지한다. |
+## 10. Validate switching speed and accuracy
 
-### 현재의 데이터 경계
+Use these targets to evaluate the first build on real hardware.
 
-아이폰과 Mac에서 동시에 기록하면 합계도 각각 남는다. 서로의 기록을 자동 병합하지 않는다. 백업은 암호화하지 않으며 저장할 위치는 사용자가 정한다. 동기화용 계정, 서버, 전송 코드와 충돌 해결은 추후 별도 기획한다.
-
-## 10  먼저 검증할 것은 전환 속도와 정확성
-
-아래는 개발 착수 시 사용할 통과 기준이다. 실제 기기에서 측정하기 전까지는 목표값으로 다룬다.
-
-### 구현 순서와 통과 기준
-
-| 순서 | 검증할 일 | 다음 단계로 넘어가는 기준 |
+| Phase | Exercise | Pass criterion |
 | --- | --- | --- |
-| 01  메뉴바 | 맥북과 외장 디스플레이에서 패널·포커스·단축키 확인 | 패널이 닫혀 있어도 단축키 한 번으로 시작한다. 원래 앱에 계속 입력할 수 있다. 메뉴바가 좁아도 패널을 열 수 있다. |
-| 02  시간 기록 | 단일 타이머와 저장·복구 구현 | 100번 전환해도 중복 기록과 겹친 구간은 0건이다. 전환 실패 시 이전 기록과 상태가 유지된다. |
-| 03  프로젝트 | 행 클릭, 드래그, 단축키 연결, 보관 구현 | 프로젝트 20개를 둔 상태에서 드래그 10회 중 오작동 0건. 재실행 후 순서와 연결된 키가 유지된다. |
-| 04  기록과 복구 | 기간별 합계, 편집, 수동 백업, 잠자기 시험 | 앞쪽의 예시 합계를 초 단위로 재현한다. 복원 전후 프로젝트와 구간이 같다. 손상된 백업을 거부한다. |
-| 05  실사용 | 업무 중 5일간 개발·회의·문서 작업으로 시범 사용 | 자주 쓰는 항목은 메뉴바에서 두 클릭 이내, 단축키는 한 조합으로 시작한다. 마칠 때 입력은 0개다. |
+| 1. Menu | MacBook and external display, panel focus and shortcuts | One shortcut starts from closed. Typing remains in the original app. The panel is reachable even with limited space. |
+| 2. Timing | Single timer, writes and recovery | Zero duplicate records or overlaps in 100 switches. A failed switch preserves the previous record and state. |
+| 3. Projects | Row clicks, dragging, bindings and archiving | No accidental actions in ten drags with 20 projects. Order and bindings survive relaunch. |
+| 4. History | Periods, edits, backup and sleep | Reproduce the example totals to the second. Projects and intervals survive restore. Reject damaged backups. |
+| 5. Daily use | Five workdays of Development, Meeting and Writing | Start a frequent project within two clicks or one shortcut. Finish with zero required fields. |
 
-### 직접 확인할 예외
+### Manual checks
 
-화면 공유 중 이름 노출, 긴 한글 프로젝트명과 입력기 조합, 단축키 중복, 전체 화면 앱과 여러 데스크톱, 외부 모니터 분리, 절전 복귀, 시차 변경, 저장 공간 부족을 확인한다. 사용성 평가는 관찰과 자체 기록으로 진행한다.
+Check names during screen sharing, long Korean names and input composition, shortcut conflicts, full-screen apps, multiple desktops, display disconnection, wake, time-zone changes and low disk space. Use observation and self-recorded results for usability evaluation.
 
-### Apple 구현 참고 자료
+### Apple implementation references
 
-1. [SwiftUI · MenuBarExtra / window](https://developer.apple.com/documentation/swiftui/menubarextra)
-2. [AppKit · NSStatusItem](https://developer.apple.com/documentation/appkit/nsstatusitem)
-3. [NSWorkspace · willSleepNotification](https://developer.apple.com/documentation/appkit/nsworkspace/willsleepnotification)
-4. [NSWorkspace · didWakeNotification](https://developer.apple.com/documentation/appkit/nsworkspace/didwakenotification)
-5. [Service Management · SMAppService.mainApp](https://developer.apple.com/documentation/servicemanagement/smappservice/mainapp)
+1. [SwiftUI MenuBarExtra](https://developer.apple.com/documentation/swiftui/menubarextra)
+2. [AppKit NSStatusItem](https://developer.apple.com/documentation/appkit/nsstatusitem)
+3. [NSWorkspace willSleepNotification](https://developer.apple.com/documentation/appkit/nsworkspace/willsleepnotification)
+4. [NSWorkspace didWakeNotification](https://developer.apple.com/documentation/appkit/nsworkspace/didwakenotification)
+5. [SMAppService.mainApp](https://developer.apple.com/documentation/servicemanagement/smappservice/mainapp)
