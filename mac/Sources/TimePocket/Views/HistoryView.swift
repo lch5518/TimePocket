@@ -2,65 +2,67 @@ import SwiftUI
 
 struct HistoryView: View {
     @ObservedObject var store: FocusStore
-    @State private var period: Period = .day
-    @State private var date = Date()
-    @State private var filter: Bucket?
+    @State private var period: Period = .week
+    @State private var date: Date?
+    @State private var scope: HistoryScope = .all
+    @State private var reviewing = false
+    @State private var expanded = Set<UUID>()
     @State private var edit: Session?
-    @State private var today = true
     @State private var delete: Session?
     @State private var error: String?
 
-    struct Bucket: Identifiable, Hashable {
-        let project: UUID?
-        var id: String { project?.uuidString ?? "unassigned" }
-    }
-
     init(store: FocusStore, edit: UUID?) {
         self.store = store
-        _edit = State(initialValue:store.ledger.history.first { $0.id == edit })
+        _edit = State(initialValue: store.ledger.history.first { $0.id == edit })
     }
 
-    private var anchor: Date { today ? store.now : date }
+    private var anchor: Date { date ?? store.now }
     private var interval: DateInterval { period.range(anchor) }
-    private var list: [Session] {
-        store.ledger.sessions.filter { s in
-            s.spans.contains { $0.start < interval.end && ($0.end ?? store.time) >= interval.start &&
-                (($0.end ?? store.time) > interval.start || $0.start >= interval.start) }
-        }.sorted { $0.spans[0].start > $1.spans[0].start }
+    private var language: AppLanguage { store.language }
+    private var selectionName: String {
+        if case .project(let id) = scope { return store.ledger.name(id) }
+        return language.choose("All projects", "전체 프로젝트")
     }
 
     var body: some View {
-        let records = list
-        let totals = Totals(records,now:store.time,range:interval)
-        let rows = records.filter { filter == nil || filter?.project == $0.project }
-        VStack(spacing:0) {
-            toolbar
-            Divider()
-            if records.isEmpty {
-                ContentUnavailableView {
-                    Label(L10n.noRecords,systemImage:"clock")
-                } actions: { Button(L10n.goToday) { period = .day; today = true } }
-            } else {
-                HSplitView {
-                    summary(records,totals).frame(minWidth:250,idealWidth:285,maxWidth:380)
-                    VStack(spacing:0) {
-                        HStack {
-                            Text(filter.map { store.ledger.name($0.project) } ?? L10n.allRecords)
-                                .font(.headline).lineLimit(1)
-                            Spacer()
-                            Text(store.language.sessions(rows.count)).foregroundStyle(.secondary)
-                        }.padding(16)
-                        Divider()
-                        List(rows) { record in
-                            entry(record).padding(.vertical,6)
-                        }.listStyle(.inset)
-                    }.frame(minWidth:380)
+        let history = FocusHistory(sessions: store.ledger.sessions, scope: scope, period: period,
+                                   anchor: anchor, now: store.now, focusTime: store.time)
+        NavigationSplitView {
+            sidebar(history.allProjects)
+                .navigationSplitViewColumnWidth(min: 175, ideal: 205, max: 275)
+        } detail: {
+            VStack(spacing: 0) {
+                header
+                if reviewing {
+                    review(history.rows)
+                } else {
+                    HistoryDashboard(data: history, language: language, period: period, scope: $scope,
+                                     ledger: store.ledger, time: store.time, canEdit: store.recovery == nil, selectDay: selectDay,
+                                     review: { reviewing = true }, edit: { edit = $0 })
+                }
+                if let active = store.ledger.current, store.recovery == nil {
+                    liveControls(active)
                 }
             }
-        }.frame(minWidth:690,idealWidth:800,minHeight:420,idealHeight:550)
-        .onChange(of:period) { _,_ in filter = nil }
-        .onChange(of:records.map(\.project)) { _,ids in
-            if let filter, !ids.contains(filter.project) { self.filter = nil }
+            .frame(minWidth: 520, maxWidth: .infinity, maxHeight: .infinity)
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Picker(L10n.period, selection: $period) {
+                        ForEach(Period.allCases) { p in Text(p.label).tag(p) }
+                    }.pickerStyle(.segmented).labelsHidden().fixedSize().id(language)
+                        .accessibilityLabel(L10n.period).accessibilityIdentifier("history.period")
+                }
+            }
+        }
+        .navigationSplitViewStyle(.balanced)
+        .frame(minWidth: 760, idealWidth: 1130, minHeight: 470, idealHeight: 740)
+        .onChange(of: period) { _, value in
+            if value == .all || value.range(anchor).start == value.range(store.now).start { date = nil }
+        }
+        .onChange(of: store.ledger.projects) { _, projects in
+            if case .project(let id?) = scope, !projects.contains(where: { $0.id == id }) {
+                scope = .all
+            }
         }
         .sheet(item:$edit) { session in
             SessionEditor(store:store,original:session,save:{ edit = nil })
@@ -78,75 +80,146 @@ struct HistoryView: View {
             Button(L10n.ok) {}
         } message: { Text(error ?? "") }
     }
-    private var toolbar: some View {
-        HStack(spacing:12) {
-            Picker(L10n.period,selection:$period) {
-                ForEach(Period.allCases) { p in Text(p.label).tag(p) }
-            }.pickerStyle(.segmented).labelsHidden().frame(width:222)
-            Spacer()
-            if period != .all {
-                Button { shift(-1) } label: { Image(systemName:"chevron.left") }.help(L10n.previous)
-                Text(period.title(anchor)).lineLimit(1).monospacedDigit()
-                Button { shift(1) } label: { Image(systemName:"chevron.right") }.help(L10n.next)
-                    .disabled(interval.end > store.now)
-                Button(L10n.today) { today = true; filter = nil }
-            }
-        }.padding(14)
-    }
-    private func shift(_ value: Int) {
-        date = Calendar.current.date(byAdding:period.unit,value:value,to:interval.start) ?? anchor
-        today = period.range(date).start == period.range(store.now).start
-        filter = nil
-    }
-    private func summary(_ records:[Session], _ totals: Totals) -> some View {
-        let groups = Set(records.map { Bucket(project:$0.project) }).sorted { a,b in
-            if a.project == nil { return false }
-            if b.project == nil { return true }
-            let x = totals.byProject[a.project] ?? 0
-            let y = totals.byProject[b.project] ?? 0
-            return x == y ? store.ledger.name(a.project) < store.ledger.name(b.project) : x > y
-        }
-        return VStack(alignment:.leading,spacing:10) {
-            Text(L10n.totalFocus(records.count)).font(.subheadline).foregroundStyle(.secondary)
-            Text(Clock.full(totals.seconds)).font(.system(size:32,weight:.medium,design:.rounded)).monospacedDigit()
-            Divider()
-            HStack {
-                Text(L10n.byProject).font(.headline)
-                Spacer()
-                Button(L10n.showAll) { filter = nil }.buttonStyle(.borderless).disabled(filter == nil)
-            }
-            ScrollView {
-                VStack(spacing:5) {
-                    ForEach(groups) { group in
-                        let n = totals.byProject[group.project] ?? 0
-                        let ratio = totals.seconds > 0 ? n / totals.seconds : 0
-                        let archived = store.ledger.projects.first { $0.id == group.project }?.archived == true
-                        Button { filter = filter == group ? nil : group } label: {
-                            VStack(alignment:.leading,spacing:7) {
-                                HStack {
-                                    Text(store.ledger.name(group.project)).lineLimit(1)
-                                    if archived { Text(store.language.choose("Archived", "보관")).font(.caption).foregroundStyle(.secondary) }
-                                    Spacer()
-                                    Text(Clock.full(n)).monospacedDigit().fixedSize()
-                                }
-                                if totals.seconds > 0 {
-                                    HStack {
-                                        ProgressView(value:ratio).progressViewStyle(.linear)
-                                        Text(ratio.formatted(.percent.precision(.fractionLength(0)).locale(store.language.locale))).font(.caption).foregroundStyle(.secondary)
-                                    }
-                                }
-                            }.padding(10).background(filter == group ? Color.orange.opacity(0.16) : Color.primary.opacity(0.04),
-                                                     in:RoundedRectangle(cornerRadius:8)).contentShape(Rectangle())
-                        }.buttonStyle(.plain)
+
+    private func sidebar(_ totals: Totals) -> some View {
+        let selection = Binding<HistoryScope?>(get: { scope }, set: { if let value = $0 { scope = value } })
+        let archived = store.ledger.projects.filter(\.archived)
+        return VStack(spacing: 0) {
+            List(selection: selection) {
+                Label(language.choose("All projects", "전체 프로젝트"), systemImage: "square.grid.2x2")
+                    .tag(HistoryScope.all)
+                Section(L10n.projects) {
+                    ForEach(store.ledger.visible) { project in
+                        projectRow(project.id, totals)
+                    }
+                    projectRow(nil, totals)
+                }
+                if !archived.isEmpty {
+                    Section(L10n.archived) {
+                        ForEach(archived) { project in projectRow(project.id, totals) }
                     }
                 }
             }
-        }.padding(16).background(.bar)
+            .listStyle(.sidebar)
+            .tint(.orange)
+            Divider()
+            HStack {
+                Button { store.reveal() } label: { Label(language.choose("Timer", "타이머"), systemImage: "timer") }
+                Spacer()
+                Button { store.settings(nil) } label: { Label(L10n.settings, systemImage: "gearshape").labelStyle(.iconOnly) }
+                    .help(L10n.settings)
+            }.buttonStyle(.borderless).foregroundStyle(.primary).padding(14)
+        }
+    }
+
+    private func projectRow(_ id: UUID?, _ totals: Totals) -> some View {
+        let title = store.ledger.name(id)
+        return HStack(spacing: 6) {
+            Image(systemName: id == nil ? "tray" : "folder")
+                .foregroundStyle(.secondary).accessibilityHidden(true)
+            Text(title).lineLimit(1)
+            Spacer(minLength: 0)
+            if let seconds = totals.byProject[id] {
+                Text(Clock.brief(seconds, language: language))
+                    .font(.caption).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+            }
+        }.tag(HistoryScope.project(id)).help(title)
+    }
+
+    private var header: some View {
+        HStack(spacing: 18) {
+            tab(language.choose("Summary", "요약"), review: false)
+            tab(language.choose("Review", "회고"), review: true)
+            Spacer(minLength: 0)
+            if period != .all {
+                HStack(spacing: 8) {
+                    HStack(spacing: 2) {
+                        Button { shift(-1) } label: {
+                            Label(L10n.previous, systemImage: "chevron.left").frame(width: 26, height: 30)
+                        }.help(L10n.previous)
+                        Text(period.title(anchor, language: language)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+                        Button { shift(1) } label: {
+                            Label(L10n.next, systemImage: "chevron.right").frame(width: 26, height: 30)
+                        }.help(L10n.next).disabled(interval.end > store.now)
+                    }.labelStyle(.iconOnly).pocketNavigation()
+                    Button(L10n.today) { date = nil }.pocketAction().disabled(date == nil)
+                }.pocketActionGroup()
+            }
+        }.frame(maxWidth: 1360).padding(.horizontal, 22).padding(.top, 6).padding(.bottom, 14)
+    }
+
+    private func tab(_ name: String, review: Bool) -> some View {
+        let selected = reviewing == review
+        return Button { reviewing = review } label: {
+            Text(name).font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(selected ? Color.primary : Color.secondary)
+                .padding(.vertical, 7)
+                .overlay(alignment: .bottom) {
+                    if selected { Capsule().fill(Color.orange).frame(height: 2) }
+                }
+                .contentShape(Rectangle())
+        }.buttonStyle(.plain).fixedSize().accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private func shift(_ step: Int) {
+        guard let next = Calendar.current.date(byAdding: period.unit, value: step, to: interval.start) else { return }
+        date = next >= period.range(store.now).start ? nil : next
+    }
+
+    private func selectDay(_ day: Date) {
+        date = Calendar.current.isDate(day, inSameDayAs: store.now) ? nil : day
+        period = .day
+    }
+
+    private func liveControls(_ session: Session) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: session.running ? "flame.fill" : "pause.fill")
+                .foregroundStyle(session.running ? Color.orange : Color.secondary)
+            if store.ledger.timers.count > 1 {
+                Button { store.reveal() } label: {
+                    Label(L10n.timers + " (\(store.ledger.timers.count))", systemImage: "list.bullet")
+                }.fixedSize()
+                Divider().frame(height: 15)
+            }
+            Text(store.ledger.name(session.project)).lineLimit(1)
+            Text(store.countdown ?? Clock.full(store.elapsed)).font(.headline).monospacedDigit().fixedSize()
+            Divider().frame(height: 15)
+            Button { store.perform { try store.toggle(session.project) } } label: {
+                Label(session.running ? L10n.pause : L10n.resume, systemImage: session.running ? "pause.fill" : "play.fill")
+            }
+            Button { store.perform { try store.finish(session.project) } } label: {
+                Label(L10n.finish, systemImage: "checkmark")
+            }
+        }
+        .padding(.horizontal, 12).frame(height: 38).pocketNavigation()
+        .padding(.horizontal, 20).padding(.bottom, 10)
+    }
+
+    @ViewBuilder private func review(_ rows: [Session]) -> some View {
+        if rows.isEmpty {
+            ContentUnavailableView { Label(L10n.noRecords, systemImage: "clock") }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            List {
+                Section {
+                    ForEach(rows) { record in entry(record).padding(.vertical, 6) }
+                } header: {
+                    HStack {
+                        Text(selectionName).font(.headline).lineLimit(1)
+                        Spacer()
+                        Text(language.sessions(rows.count)).foregroundStyle(.secondary).fixedSize()
+                    }.padding(.vertical, 6)
+                }
+            }.listStyle(.inset)
+        }
     }
 
     private func entry(_ session: Session) -> some View {
-        let active = session.id == store.ledger.current?.id
-        return DisclosureGroup {
+        let active = store.ledger.activeSessions.contains { $0.id == session.id }
+        let isExpanded = Binding(get: { expanded.contains(session.id) }, set: { open in
+            if open { expanded.insert(session.id) } else { expanded.remove(session.id) }
+        })
+        return DisclosureGroup(isExpanded: isExpanded) {
             VStack(alignment:.leading,spacing:8) {
                 ForEach(session.spans) { span in
                     Text(stamp(span.start) + "  –  " + (span.end.map(stamp) ?? L10n.ongoing)).font(.callout).monospacedDigit()
@@ -164,6 +237,7 @@ struct HistoryView: View {
                 VStack(alignment:.leading,spacing:4) {
                     Text(store.ledger.name(session.project)).lineLimit(1).fontWeight(.medium)
                     Text(stamp(session.spans[0].start)).font(.caption).foregroundStyle(.secondary)
+                    if !isExpanded.wrappedValue && !session.note.isEmpty { Text(session.note).lineLimit(1).foregroundStyle(.secondary) }
                 }
                 Spacer()
                 if active { Text(session.pause?.label ?? (store.recovery == nil ? L10n.running : L10n.review)).font(.caption) }
@@ -172,51 +246,4 @@ struct HistoryView: View {
         }
     }
     private func stamp(_ date:Date) -> String { date.formatted(.dateTime.month().day().hour().minute().second().locale(store.language.locale)) }
-}
-
-struct SessionEditor: View {
-    @ObservedObject var store: FocusStore
-    @State private var draft: Session
-    @State private var problem: String?
-    let original: Session
-    let save: () -> Void
-    @Environment(\.dismiss) private var dismiss
-
-    init(store: FocusStore, original: Session, save: @escaping () -> Void) {
-        self.store = store; self.original = original; self.save = save
-        _draft = State(initialValue:original)
-    }
-    var body: some View {
-        VStack(alignment:.leading) {
-            Text(L10n.editSession).font(.title2.bold()).padding(.horizontal,18).padding(.top,14)
-            Form {
-                Picker(store.language.choose("Project", "프로젝트"),selection:$draft.project) {
-                    Text(L10n.unassigned).tag(nil as UUID?)
-                    ForEach(store.ledger.projects.filter { !$0.archived || $0.id == original.project }) { p in
-                        Text(p.name).tag(Optional(p.id))
-                    }
-                }
-                ForEach($draft.spans) { $span in
-                    Section {
-                        DateTimeField(L10n.start,selection:$span.start)
-                        DateTimeField(L10n.end,selection:Binding(get:{span.end ?? span.start},set:{span.end = $0}))
-                    }
-                }
-                TextField(L10n.note,text:$draft.note,axis:.vertical).lineLimit(2...5)
-                LabeledContent(L10n.total,value:Clock.full(draft.seconds(at:store.now)))
-            }.formStyle(.grouped)
-            if let problem { Text(problem).foregroundStyle(.red).padding(.horizontal,18) }
-            HStack {
-                Spacer()
-                Button(L10n.cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button(L10n.save) {
-                    do {
-                        guard store.ledger.history.contains(original) else { throw Problem(L10n.sessionChanged) }
-                        try store.replace(draft)
-                        save()
-                    } catch { problem = error.localizedDescription }
-                }.keyboardShortcut(.defaultAction)
-            }.padding(16)
-        }.frame(width:470,height:475)
-    }
 }

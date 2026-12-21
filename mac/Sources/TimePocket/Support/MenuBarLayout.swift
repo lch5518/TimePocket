@@ -14,6 +14,17 @@ struct MenuBarLayout {
         return frame.minX >= rightArea.minX && frame.maxX <= rightArea.maxX
     }
 
+    func canPresent(at click: CGPoint?) -> Bool {
+        guard let click else { return canAnchor }
+        return !frame.isEmpty && screen.intersects(frame) && frame.insetBy(dx: -3, dy: -3).contains(click)
+    }
+
+    static func anchorFrame(screen: CGRect, visible: CGRect, barHeight: CGFloat, click: CGPoint?) -> CGRect {
+        let x = min(max(click?.x ?? visible.maxX - 48, visible.minX + 1), visible.maxX - 1)
+        let bottom = min(visible.maxY, screen.maxY - barHeight)
+        return CGRect(x: x - 1, y: bottom, width: 2, height: 2)
+    }
+
     var availableWidth: CGFloat {
         guard visible, !frame.isEmpty, screen.intersects(frame), frame.maxX <= screen.maxX else { return 0 }
         guard let rightArea, !rightArea.isEmpty else { return .infinity }

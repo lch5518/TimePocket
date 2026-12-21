@@ -1,0 +1,200 @@
+import SwiftUI
+
+struct HistoryDashboard: View {
+    let data: FocusHistory
+    let language: AppLanguage
+    let period: Period
+    @Binding var scope: HistoryScope
+    let ledger: Ledger
+    let time: Date
+    let canEdit: Bool
+    let selectDay: (Date) -> Void
+    let review: () -> Void
+    let edit: (Session) -> Void
+
+    private var projectName: String {
+        if case .project(let id) = scope { return ledger.name(id) }
+        return language.choose("Focus time", "몰입 시간")
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let width = min(1360, proxy.size.width - 40)
+            let upper = max(300, (proxy.size.height - 32) * 0.54)
+            let lower = max(248, proxy.size.height - 32 - upper)
+            let side = min(450, max(222, width * 0.35))
+            ScrollView {
+                VStack(spacing: 12) {
+                    if width >= 542 {
+                        HStack(spacing: 12) {
+                            overview.frame(width: side)
+                            charts
+                        }.frame(height: upper)
+                        HStack(spacing: 12) {
+                            distribution.frame(width: side)
+                            recentSessions
+                        }.frame(height: lower)
+                    } else {
+                        overview.frame(height: 280)
+                        charts.frame(height: 340)
+                        distribution.frame(height: 282)
+                        recentSessions.frame(height: 270)
+                    }
+                }
+                .frame(maxWidth: 1360).frame(maxWidth: .infinity)
+                .padding(.horizontal, 20).padding(.bottom, 20)
+            }.scrollBounceBehavior(.basedOnSize)
+        }
+    }
+
+    private var overview: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 7) {
+                Image(systemName: "flame.fill").foregroundStyle(.orange)
+                Text(projectName).lineLimit(1).help(projectName)
+                Spacer(minLength: 0)
+            }.font(.headline)
+            Spacer(minLength: 12)
+            Text(brief(data.totals.seconds))
+                .font(.system(size: 44, weight: .bold, design: .rounded)).monospacedDigit()
+                .lineLimit(1).minimumScaleFactor(0.54).help(Clock.full(data.totals.seconds))
+            if let previous = data.previous {
+                comparison(previous).padding(.top, 6)
+            }
+            Spacer(minLength: 18)
+            Divider()
+            HStack(spacing: 6) {
+                metric(language.choose("Sessions", "몰입 횟수"),
+                       language.choose("\(data.totals.count)", "\(data.totals.count)회"))
+                Divider().frame(height: 28)
+                metric(language.choose("Avg. session", "평균 몰입 시간"), brief(data.average))
+            }.padding(.vertical, 16)
+            Divider()
+            HStack {
+                Text(language.choose("All time", "전체 누적")).foregroundStyle(.secondary)
+                Spacer()
+                Text(brief(data.lifetime)).fontWeight(.semibold).monospacedDigit().help(Clock.full(data.lifetime))
+            }.lineLimit(1).minimumScaleFactor(0.8).padding(.top, 14)
+        }.historyCard()
+    }
+
+    private func metric(_ label: String, _ value: String) -> some View {
+        VStack(spacing: 5) {
+            Text(label).font(.callout).foregroundStyle(.secondary)
+            Text(value).font(.system(size: 17, weight: .semibold, design: .rounded)).monospacedDigit()
+        }.lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
+    }
+
+    private func comparison(_ previous: TimeInterval) -> some View {
+        let difference = Int(data.totals.seconds) - Int(previous)
+        let label: String
+        switch period {
+        case .day: label = language.choose("vs. previous day", "전날 대비")
+        case .week: label = language.choose("vs. previous week", "지난주 대비")
+        case .month: label = language.choose("vs. previous month", "지난달 대비")
+        case .all: label = ""
+        }
+        let delta = (difference > 0 ? "+" : difference < 0 ? "−" : "") + brief(Double(abs(difference)))
+        return HStack(spacing: 6) {
+            if language == .korean { Text(label) }
+            Text(delta).fontWeight(.semibold)
+                .foregroundStyle(difference > 0 ? Color.orange : Color.secondary)
+            if language == .english { Text(label) }
+        }.foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.78)
+            .help(label + " · " + Clock.full(previous))
+    }
+
+    private var charts: some View {
+        VStack(spacing: 12) {
+            ActivityCalendar(days: data.days, language: language,
+                             selected: period == .day ? data.range.start : nil, select: selectDay)
+                .historyCard(padding: 14)
+            FocusTrend(days: Array(data.days.suffix(FocusHistory.trendDays)), language: language,
+                       range: data.range, select: selectDay)
+                .historyCard(padding: 14)
+        }
+    }
+
+    private var distribution: some View {
+        ProjectDistribution(ledger: ledger, totals: data.allProjects, language: language, scope: $scope)
+            .historyCard()
+    }
+
+    private var recentSessions: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text(language.choose("Recent sessions", "최근 몰입")).font(.headline)
+                Spacer()
+                Button(action: review) {
+                    HStack(spacing: 4) {
+                        Text(language.choose("See all", "전체 보기"))
+                        Image(systemName: "chevron.right").font(.caption)
+                    }
+                }.buttonStyle(.plain).foregroundStyle(.secondary).disabled(data.rows.isEmpty)
+            }.padding(.bottom, 8)
+            if data.rows.isEmpty {
+                VStack(spacing: 10) {
+                    Image(systemName: "clock").font(.system(size: 28, weight: .light))
+                    Text(L10n.noRecords).font(.body)
+                }.foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                GeometryReader { proxy in
+                    let count = max(1, Int(proxy.size.height / 48))
+                    VStack(spacing: 0) {
+                        ForEach(data.rows.prefix(count)) { row in
+                            if row.id != data.rows.first?.id { Divider() }
+                            recent(row).frame(height: min(64, proxy.size.height / CGFloat(count) - 1))
+                        }
+                    }
+                }
+            }
+        }.historyCard()
+    }
+
+    private func recent(_ row: Session) -> some View {
+        let active = ledger.activeSessions.contains { $0.id == row.id }
+        let date = row.spans[0].start.formatted(.dateTime.month(.abbreviated).day().hour().minute().locale(language.locale))
+        let duration = Clock.full(row.seconds(at: time, in: data.range))
+        return Button {
+            if active { review() } else { edit(row) }
+        } label: {
+            HStack(spacing: 10) {
+                Image(systemName: active ? (row.running ? "waveform" : "pause.fill") : "clock")
+                    .foregroundStyle(active ? Color.orange : Color.secondary).frame(width: 16)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(ledger.name(row.project)).lineLimit(1).fontWeight(.medium)
+                    Text(date).lineLimit(1).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                if !row.note.isEmpty { Image(systemName: "note.text").foregroundStyle(.secondary).help(row.note) }
+                Text(duration).fontWeight(.medium).monospacedDigit().fixedSize()
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+            }.frame(maxHeight: .infinity).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+            .accessibilityLabel(ledger.name(row.project) + " · " + date + " · " + duration)
+            .help(active ? L10n.viewHistory : L10n.editRecord)
+            .disabled(!active && !canEdit)
+    }
+
+    private func brief(_ value: TimeInterval) -> String { Clock.brief(value, language: language) }
+}
+
+private extension View {
+    func historyCard(padding: CGFloat = 18) -> some View {
+        modifier(HistoryCard(padding: padding))
+    }
+}
+
+private struct HistoryCard: ViewModifier {
+    @Environment(\.colorScheme) private var appearance
+    @Environment(\.colorSchemeContrast) private var contrast
+    let padding: CGFloat
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
+        content.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .padding(padding)
+            .background(appearance == .dark ? Color.primary.opacity(0.042) : Color(nsColor: .controlBackgroundColor), in: shape)
+            .overlay { shape.strokeBorder(Color.primary.opacity(contrast == .increased ? 0.38 : 0.07)).allowsHitTesting(false) }
+    }
+}

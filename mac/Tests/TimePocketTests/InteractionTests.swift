@@ -53,6 +53,7 @@ final class InteractionTests: XCTestCase {
         try await MainActor.run {
             let db = try Database(url:nil)
             let store = try FocusStore(db)
+            try store.change { $0.parallelEnabled = false } // Test the exclusive switch transaction.
             try store.select(nil,newName:"개발")
             let previous = store.ledger
             try db.exec("CREATE TRIGGER disk_error BEFORE INSERT ON sessions BEGIN SELECT RAISE(ABORT, 'no space'); END;")

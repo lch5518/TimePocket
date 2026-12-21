@@ -71,16 +71,18 @@ struct Ledger: Codable, Equatable {
     var projects: [Project] = []
     var history: [Session] = []
     var current: Session?
+    var additional: [ProjectTimer]?
+    var parallelEnabled: Bool?
     var lastSeen: Date?
     var pomodoro: Pomodoro?
     var showName = false
     var shortcuts: [String: Shortcut] = [:]
 
     var visible: [Project] { projects.filter { !$0.archived } }
-    var sessions: [Session] { history + (current.map { [$0] } ?? []) }
+    var sessions: [Session] { history + activeSessions }
     func name(_ id: UUID?) -> String { projects.first { $0.id == id }?.name ?? L10n.unassigned }
     func total(at date: Date, in range: DateInterval) -> TimeInterval {
-        sessions.reduce(0) { $0 + $1.seconds(at: date, in: range) }
+        Totals(sessions, now: date, range: range).seconds
     }
 
     @discardableResult
@@ -105,7 +107,7 @@ struct Ledger: Codable, Equatable {
 
     mutating func archive(_ id: UUID) throws {
         guard let i = projects.firstIndex(where: { $0.id == id }) else { return }
-        guard current?.project != id, plan.rest?.project != id else { throw Problem(L10n.finishProject) }
+        guard timer(for: id) == nil else { throw Problem(L10n.finishProject) }
         var p = projects.remove(at: i)
         p.archived.toggle()
         shortcuts.removeValue(forKey: id.uuidString)
@@ -124,6 +126,7 @@ struct Ledger: Codable, Equatable {
     @discardableResult
     mutating func select(_ id: UUID?, at date: Date) throws -> SwitchUndo? {
         guard id == nil || visible.contains(where: { $0.id == id }) else { throw Problem(L10n.unavailable) }
+        guard additional == nil else { throw Problem(L10n.finishFirst) }
         let sameProject = current != nil && current?.project == id
         if try completeIfDue(at: date), sameProject { return nil }
         if plan.rest != nil { plan.rest = nil }
@@ -157,18 +160,14 @@ struct Ledger: Codable, Equatable {
     }
 
     mutating func pause(_ reason: Pause, at date: Date) throws {
-        if try completeIfDue(at: date) { return }
-        guard var s = current, s.running else { return }
-        try s.close(at: date)
-        s.pause = reason
-        current = s
-        lastSeen = nil
+        guard let session = current, session.running else { return }
+        if reason == .manual { try toggleTimer(session.project, at: date) }
+        else { try suspendAll(reason, at: date) }
     }
 
     mutating func finish(at date: Date) throws {
-        if try completeIfDue(at: date) { return }
-        try closeSession(at: date)
-        if plan.enabled { plan.reset() }
+        guard let timer = timers.first else { return }
+        try finishTimer(timer.project, at: date)
     }
 
     mutating func closeSession(at date: Date) throws {
@@ -181,14 +180,25 @@ struct Ledger: Codable, Equatable {
     }
 
     func validate(backup: Bool = false, now: Date = Date()) throws {
-        guard version == 1, !backup || !timerInUse else { throw Problem(L10n.invalidBackup) }
+        guard (1...2).contains(version), !backup || !timerInUse else { throw Problem(L10n.invalidBackup) }
         try pomodoro?.validate(in: self)
         let pids = Set(projects.map(\.id))
         let invalid = Problem(L10n.invalidFile)
+        let activeIDs = Set(activeSessions.map(\.id))
         guard pids.count == projects.count, Set(sessions.map(\.id)).count == sessions.count,
+              additional == nil || (version == 2 && timerInUse && parallelEnabled != false),
+              Set(timers.map(\.project)).count == timers.count,
+              runningCount == 0 || current?.running == true,
               current?.project == nil || visible.contains(where: { $0.id == current?.project }),
               history.allSatisfy({ $0.pause == nil }),
               (current?.running == true) == (lastSeen != nil) else { throw invalid }
+        for timer in timers {
+            guard (timer.session != nil) != (timer.rest != nil),
+                  timer.project == nil || visible.contains(where: { $0.id == timer.project }),
+                  (0..<plan.rounds).contains(timer.completed),
+                  plan.enabled || (timer.completed == 0 && timer.rest == nil),
+                  timer.rest.map({ $0.isLong == (timer.completed == 0) }) ?? true else { throw invalid }
+        }
         var check = Ledger()
         for p in projects {
             guard p.name == p.name.trimmingCharacters(in: .whitespacesAndNewlines) else { throw invalid }
@@ -201,7 +211,7 @@ struct Ledger: Codable, Equatable {
                   value.code < 128, !value.label.isEmpty, value.label.count <= 32,
                   pairs.insert([value.code,value.flags]).inserted else { throw invalid }
         }
-        var periods: [(Span,String)] = []
+        var periods: [(Span,UUID?)] = []
         var ids = Set<UUID>()
         for s in sessions {
             guard !s.spans.isEmpty, s.project.map(pids.contains) ?? true else { throw invalid }
@@ -212,17 +222,24 @@ struct Ledger: Codable, Equatable {
                 if let end = span.end {
                     guard end >= span.start, !backup || end <= now else { throw Problem(L10n.checkTimes) }
                 } else {
-                    guard current?.id == s.id, i == s.spans.count-1, s.pause == nil,
+                    guard activeIDs.contains(s.id), i == s.spans.count-1, s.pause == nil,
                           let seen = lastSeen, seen >= span.start else { throw invalid }
                 }
-                if span.end != span.start { periods.append((span, name(s.project))) }
+                if span.end != span.start { periods.append((span, s.project)) }
                 prior = span.end
             }
-            if s.id == current?.id && !s.running && s.pause == nil { throw invalid }
+            if activeIDs.contains(s.id) && !s.running && s.pause == nil { throw invalid }
         }
         periods.sort { $0.0.start < $1.0.start }
-        for (a,b) in zip(periods, periods.dropFirst()) where (a.0.end ?? .distantFuture) > b.0.start {
-            throw Problem(L10n.overlap(a.1, b.1, b.0.start))
+        var latest: [UUID?: (Span, UUID?)] = [:]
+        for (span, project) in periods {
+            // Version 1 never allowed concurrent work. Version 2 permits it
+            // between different projects only, including the unassigned bucket.
+            let key = version == 1 ? nil : project
+            if let prior = latest[key], (prior.0.end ?? .distantFuture) > span.start {
+                throw Problem(L10n.overlap(name(prior.1), name(project), span.start))
+            }
+            latest[key] = (span, project)
         }
     }
 }

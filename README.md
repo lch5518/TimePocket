@@ -7,7 +7,7 @@
 | 경로 | 구성 | 현재 버전 |
 | --- | --- | --- |
 | [mobile/](mobile/) | React Native + Expo 모바일 앱 | 0.2.7 |
-| [mac/](mac/) | SwiftUI + AppKit 메뉴바 앱 | 1.1.3 |
+| [mac/](mac/) | SwiftUI + AppKit 메뉴바 앱 | 1.2.0 |
 | [iphone-preview/](iphone-preview/) | 모바일 화면의 Safari 테스트 환경 | 0.2.7 |
 | [docs/](docs/) | 기획안, 디자인 및 화면 시안 | — |
 

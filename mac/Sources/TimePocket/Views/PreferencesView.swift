@@ -20,7 +20,27 @@ struct PreferencesView: View {
         _editing = State(initialValue:p)
         _name = State(initialValue:p?.name ?? "")
     }
-    var body: some View {
+    @ViewBuilder private var sections: some View {
+        #if compiler(>=6.2)
+        if #available(macOS 26, *) {
+            TabView(selection: $tab) {
+                Tab(L10n.general, systemImage: "gearshape", value: 0) { general }
+                Tab(L10n.pomodoro, systemImage: "timer", value: 4) { pomodoro }
+                Tab(L10n.projects, systemImage: "folder", value: 1) { projects }
+                Tab(L10n.shortcuts, systemImage: "keyboard", value: 2) { shortcuts }
+                Tab(L10n.data, systemImage: "externaldrive", value: 3) { files }
+            }
+            .tabViewStyle(.sidebarAdaptable)
+            .toggleStyle(.switch)
+        } else {
+            standardTabs
+        }
+        #else
+        standardTabs
+        #endif
+    }
+
+    private var standardTabs: some View {
         TabView(selection:$tab) {
             general.tabItem { Label(L10n.general,systemImage:"gearshape") }.tag(0)
             pomodoro.tabItem { Label(L10n.pomodoro,systemImage:"timer") }.tag(4)
@@ -28,6 +48,10 @@ struct PreferencesView: View {
             shortcuts.tabItem { Label(L10n.shortcuts,systemImage:"keyboard") }.tag(2)
             files.tabItem { Label(L10n.data,systemImage:"externaldrive") }.tag(3)
         }.padding(16)
+    }
+
+    var body: some View {
+        sections
         .frame(minWidth:500,idealWidth:580,minHeight:420,idealHeight:520)
         .onChange(of:activity) { _,_ in login = SMAppService.mainApp.status }
         .alert(L10n.settingsFailure,isPresented: Binding(get:{ problem != nil },set:{ if !$0 { problem=nil } })) {
@@ -64,17 +88,20 @@ struct PreferencesView: View {
             }
             Section(L10n.menuBar) {
                 Toggle(L10n.iconOnly, isOn:$store.iconOnly)
-                Text(L10n.iconOnlyHint).foregroundStyle(.secondary)
                 Picker(L10n.timeDisplay, selection:$store.menuBarTimeMode) {
                     ForEach(MenuBarTimeMode.allCases) { mode in
                         Text(mode.label).tag(mode)
                     }
                 }.pickerStyle(.menu).disabled(store.iconOnly)
+                    .id(store.language)
                     .accessibilityIdentifier("preferences.menuBarTimeMode")
                 Toggle(L10n.showName,isOn:Binding(get:{ store.ledger.showName }, set:{ flag in
                     attempt { try store.change { $0.showName = flag } }
                 })).disabled(store.iconOnly)
-                if store.ledger.showName && !store.iconOnly { Text(L10n.nameHint).foregroundStyle(.secondary) }
+                if store.ledger.showName && !store.iconOnly { Text(L10n.nameHint).font(.callout).foregroundStyle(.secondary) }
+                Text(L10n.iconOnlyHint).font(.callout).foregroundStyle(.secondary)
+            }
+            Section {
                 Toggle(L10n.atLogin,isOn: Binding(get:{ login == .enabled || login == .requiresApproval },set:{ enabled in
                     attempt {
                         if enabled { try SMAppService.mainApp.register() }
@@ -87,12 +114,17 @@ struct PreferencesView: View {
                 }
             }
             Section(L10n.focus) {
+                Toggle(L10n.parallelTimers, isOn: Binding(get: { store.parallel }, set: { value in
+                    attempt { try store.change { $0.parallelEnabled = value } }
+                })).disabled(store.ledger.timers.count > 1)
+                Text(store.ledger.timers.count > 1 ? L10n.parallelBusy : (store.parallel ? L10n.parallelHint : L10n.exclusiveHint))
+                    .font(.callout).foregroundStyle(.secondary)
                 LabeledContent(L10n.sleep,value:L10n.autoPause)
                 LabeledContent(L10n.lock,value:L10n.keepTiming)
-                LabeledContent(L10n.undoSwitch,value:L10n.withinTen)
+                if !store.parallel { LabeledContent(L10n.undoSwitch,value:L10n.withinTen) }
             }
             Section {
-                LabeledContent("Time Pocket for Mac",value:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "1.1.3")
+                LabeledContent("Time Pocket for Mac",value:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "1.2.0")
                 Button(L10n.quit) { NSApp.terminate(nil) }
             } footer: { Text(L10n.quitHint) }
         }.formStyle(.grouped)
@@ -147,7 +179,8 @@ struct PreferencesView: View {
                 HStack {
                     TextField(L10n.name,text:$name).textFieldStyle(.roundedBorder).onSubmit(saveName)
                     if editing != nil { Button(L10n.cancel) { editing = nil; name = "" } }
-                    Button(editing == nil ? L10n.add : L10n.save,action:saveName).disabled(name.isEmpty)
+                    Button(editing == nil ? L10n.add : L10n.save,action:saveName)
+                        .pocketAction(prominent: true).disabled(name.isEmpty)
                 }
                 if let editing { keyRow(editing.name,editing.id.uuidString) }
             }
@@ -157,10 +190,10 @@ struct PreferencesView: View {
                     HStack(spacing:10) {
                         Text(p.name).lineLimit(1).help(p.name)
                         Spacer()
-                        Button { move(p, -1) } label: { Image(systemName:"chevron.up") }.disabled(p.id == store.ledger.visible.first?.id).help(L10n.up)
-                        Button { move(p, 1) } label: { Image(systemName:"chevron.down") }.disabled(p.id == store.ledger.visible.last?.id).help(L10n.down)
+                        Button { move(p, -1) } label: { Image(systemName:"chevron.up") }.disabled(p.id == store.ledger.visible.first?.id).accessibilityLabel(L10n.up).help(L10n.up)
+                        Button { move(p, 1) } label: { Image(systemName:"chevron.down") }.disabled(p.id == store.ledger.visible.last?.id).accessibilityLabel(L10n.down).help(L10n.down)
                         Button(L10n.edit) { editing = p; name = p.name }
-                        Button(L10n.archive) { archive(p) }.disabled(p.id == store.ledger.current?.project || p.id == store.ledger.plan.rest?.project)
+                        Button(L10n.archive) { archive(p) }.disabled(store.ledger.timer(for: p.id) != nil)
                     }.buttonStyle(.borderless)
                 }
             }
@@ -219,7 +252,7 @@ struct PreferencesView: View {
             }.frame(width:125,height:26)
             if store.ledger.shortcuts[id] != nil {
                 Button { attempt { try store.change { $0.shortcuts[id] = nil } } } label: { Image(systemName:"xmark.circle.fill") }
-                    .buttonStyle(.plain).foregroundStyle(.secondary).help(L10n.clearShortcut)
+                    .buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel(L10n.clearShortcut).help(L10n.clearShortcut)
             }
         }
     }

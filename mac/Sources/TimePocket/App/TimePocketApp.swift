@@ -18,7 +18,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var store: FocusStore!
     private var item: NSStatusItem!
     private let popover = NSPopover()
-    private var floating: NSPanel?
+    private var anchorWindow: NSPanel?
     private let keys = HotKeys()
     private var clock: Timer?
     private var windows: [String:NSWindow] = [:]
@@ -71,7 +71,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         item.button?.imagePosition = .imageLeading
         item.button?.sendAction(on:[.leftMouseUp,.rightMouseUp])
         popover.behavior = .transient
-        popover.animates = false
         popover.delegate = self
         store.playChime = { NSSound(named: NSSound.Name("Glass"))?.play() }
         store.refresh = { [weak self] in self?.render() }
@@ -105,7 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         quitSource = source
         render()
         if first || isDemo || store.recovery != nil || store.message != nil || store.ledger.current?.pause != nil {
-            // Wait for the menu bar to position the item before choosing a popover or window.
+            // Wait for the menu bar to position the item before attaching the popover.
             DispatchQueue.main.asyncAfter(deadline:.now() + 0.4) { [weak self] in self?.showPanel() }
         }
     }
@@ -125,9 +124,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private func render() {
         guard let button = item?.button else { return }
         let active = store.ledger.current
+        let count = store.ledger.runningCount
         let rest = store.ledger.plan.rest
         let icon = MenuBarIcon(running: active?.running, needsReview: store.recovery != nil,
-                               resting: rest != nil, ready: store.ready)
+                               resting: rest != nil, ready: store.ready, runningCount: count)
         if lastIcon != icon {
             button.image = icon.image()
             lastIcon = icon
@@ -145,6 +145,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 project = String(name.prefix(6)) + (name.count > 6 ? "…" : "")
             }
         }
+        if count > 1 { state = L10n.runningCount(count) }
         let layout = MenuBarLayout.current(for:button)
         let font = button.font ?? NSFont.menuBarFont(ofSize:13)
         let label = MenuBarLayout.title(time:time, project:project,
@@ -159,7 +160,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let timer = store.menuBarCurrentTime
         let current = timer.isEmpty ? nil : L10n.currentTimer + " " + timer
         let total = L10n.todayTotal + " " + Clock.full(store.today.seconds)
-        let details = ["Time Pocket", state, project, current, total].compactMap { $0 }.joined(separator:" · ")
+        var details = ["Time Pocket", state, project, current, total].compactMap { $0 }.joined(separator:" · ")
+        if store.ledger.showName && store.ledger.timers.count > 1 {
+            for timer in store.ledger.timers {
+                let value = timer.clock(at: store.time, plan: store.ledger.plan)
+                let status = timer.session?.pause?.label ?? timer.rest.map { $0.isLong ? L10n.longBreak : L10n.shortBreak } ?? L10n.running
+                details += "\n" + store.ledger.name(timer.project) + " · " + status + " " + value
+            }
+        }
         button.setAccessibilityLabel(details)
         if button.toolTip != details { button.toolTip = details }
     }
@@ -174,54 +182,69 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             item.menu = menu
             item.button?.performClick(nil)
             item.menu = nil
-        } else { togglePanel() }
+        } else { togglePanel(click: NSEvent.mouseLocation) }
     }
 
-    private func togglePanel() {
-        if popover.isShown || floating?.isVisible == true { closePanel() }
-        else { showPanel() }
+    private func togglePanel(click: CGPoint? = nil) {
+        if popover.isShown { closePanel() }
+        else { showPanel(click: click) }
     }
-    private func showPanel() {
-        guard let button = item?.button else { return }
-        if let floating, floating.isVisible {
-            NSApp.activate(ignoringOtherApps:true)
-            floating.makeKeyAndOrderFront(nil)
-            return
-        }
-        if popover.isShown {
-            if MenuBarLayout.current(for:button)?.canAnchor == true { return }
-            popover.performClose(nil)
-        }
+
+    private func showPanel(click: CGPoint? = nil) {
+        guard let button = item?.button, !popover.isShown else { return }
         let app = NSWorkspace.shared.frontmostApplication
         if app?.processIdentifier != ProcessInfo.processInfo.processIdentifier { previous = app }
-        let view = NSHostingController(rootView:LanguageRoot(store:store,content:PocketView(store:store)))
-        view.sizingOptions = [.preferredContentSize,.intrinsicContentSize]
-        NSApp.activate(ignoringOtherApps:true)
-        if MenuBarLayout.current(for:button)?.canAnchor == true {
-            popover.contentViewController = view
-            popover.show(relativeTo:button.bounds,of:button,preferredEdge:.minY)
-            popover.contentViewController?.view.window?.makeKey()
-            if popover.isShown { return }
+        let pointer = click ?? NSEvent.mouseLocation
+        let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) }) ?? NSScreen.main
+        let layout = MenuBarLayout.current(for: button)
+        let view = NSHostingController(rootView: LanguageRoot(store: store, content: PocketView(store: store)))
+        view.sizingOptions = [.preferredContentSize, .intrinsicContentSize]
+        popover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        popover.contentViewController = view
+        NSApp.activate(ignoringOtherApps: true)
+        // A real click is stronger evidence than the item's visibility or notch estimate.
+        if let layout, layout.canPresent(at: click) {
+            popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         }
-        let panel = NSPanel(contentRect:.zero,styleMask:[.titled,.closable,.utilityWindow],backing:.buffered,defer:false)
-        panel.title = "Time Pocket"
-        panel.isFloatingPanel = true
-        panel.contentViewController = view
-        panel.setContentSize(view.view.fittingSize)
-        panel.center()
-        panel.makeKeyAndOrderFront(nil)
-        floating = panel
+        if !popover.isShown, let screen {
+            // A hidden status item (or a replicated menu bar on another display)
+            // still needs a real on-screen view for AppKit to anchor the popover.
+            let frame = MenuBarLayout.anchorFrame(screen: screen.frame, visible: screen.visibleFrame,
+                                                  barHeight: NSStatusBar.system.thickness, click: click)
+            let anchor = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel],
+                                 backing: .buffered, defer: false)
+            anchor.isOpaque = false
+            anchor.backgroundColor = .clear
+            anchor.hasShadow = false
+            anchor.ignoresMouseEvents = true
+            anchor.level = .statusBar
+            anchor.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+            anchorWindow = anchor
+            anchor.orderFrontRegardless()
+            if let host = anchor.contentView {
+                popover.show(relativeTo: host.bounds, of: host, preferredEdge: .minY)
+            }
+            if !popover.isShown { discardAnchor() }
+        }
+        popover.contentViewController?.view.window?.makeKey()
     }
+
+    private func discardAnchor() {
+        anchorWindow?.orderOut(nil)
+        anchorWindow = nil
+    }
+
     private func closePanel(restore: Bool = true) {
-        let visible = popover.isShown || floating?.isVisible == true
+        let visible = popover.isShown
         let app = previous
         previous = nil
         popover.performClose(nil)
-        floating?.orderOut(nil)
-        floating = nil
         if restore && visible { app?.activate() }
     }
+
     func popoverDidClose(_ notification: Notification) {
+        guard !popover.isShown else { return }
+        discardAnchor()
         previous = nil
     }
 
@@ -254,11 +277,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     @objc private func openSettings() { settings(project:nil) }
     @objc private func openRecords() { records(edit:nil) }
     private func settings(project:UUID?) {
-        present("settings",title:L10n.settings,size:NSSize(width:580,height:540), refresh:project != nil,
+        let width: CGFloat
+        if #available(macOS 26, *) { width = 770 } else { width = 580 }
+        present("settings",title:L10n.settings,size:NSSize(width:width,height:540), refresh:project != nil,
                 content:PreferencesView(store:store,project:project))
     }
     private func records(edit:UUID?) {
-        present("history",title:L10n.historyWindow,size:NSSize(width:800,height:550),refresh:edit != nil,
+        present("history",title:L10n.historyWindow,size:NSSize(width:1130,height:740),refresh:edit != nil,
                 content:HistoryView(store:store,edit:edit))
     }
     private func present<Content:View>(_ key: String, title: String, size: NSSize, refresh: Bool, content: Content) {
@@ -270,11 +295,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
         let window = windows[key] ?? NSWindow(contentRect:NSRect(origin:.zero,size:size),
             styleMask:[.titled,.closable,.resizable,.miniaturizable],backing:.buffered,defer:false)
+        if #available(macOS 26, *) {
+            window.styleMask.insert(.fullSizeContentView)
+            window.toolbarStyle = .unified
+        }
         window.title = title
         window.isReleasedWhenClosed = false
-        window.contentViewController = NSHostingController(rootView:LanguageRoot(store:store,content:content.tint(.orange)))
-        window.contentMinSize = NSSize(width:size.width-65,height:430)
-        if windows[key] == nil { window.setContentSize(size); window.center(); window.setFrameAutosaveName("TimePocket-"+key) }
+        window.contentViewController = NSHostingController(rootView:LanguageRoot(store:store,content:content))
+        window.contentMinSize = key == "history" ? NSSize(width: 790, height: 500) : NSSize(width:size.width-65,height:430)
+        if windows[key] == nil {
+            window.setContentSize(size)
+            window.center()
+            // Start with room for both columns, even after using the old compact list.
+            window.setFrameAutosaveName(key == "history" ? "TimePocket-dashboard" : "TimePocket-" + key)
+        }
         windows[key] = window
         window.makeKeyAndOrderFront(nil)
     }

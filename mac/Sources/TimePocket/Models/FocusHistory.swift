@@ -1,0 +1,90 @@
+import Foundation
+
+/// A nil project is a real category, distinct from the unfiltered dashboard.
+enum HistoryScope: Hashable {
+    case all
+    case project(UUID?)
+
+    func includes(_ id: UUID?) -> Bool {
+        switch self {
+        case .all: return true
+        case .project(let selected): return id == selected
+        }
+    }
+}
+
+struct FocusDay: Identifiable, Equatable {
+    let date: Date
+    var seconds: TimeInterval = 0
+    var id: Date { date }
+}
+
+/// Values for one project selection and calendar period. The two rolling charts
+/// stay anchored to today so picking a cell never moves it under the pointer.
+struct FocusHistory {
+    static let weekCount = 26
+    static let trendDays = 28
+    let range: DateInterval
+    let rows: [Session]
+    let totals: Totals
+    let allProjects: Totals
+    let previous: TimeInterval?
+    let lifetime: TimeInterval
+    let days: [FocusDay]
+
+    var average: TimeInterval {
+        totals.count == 0 ? 0 : totals.projectSeconds / Double(totals.count)
+    }
+
+    init(sessions: [Session], scope: HistoryScope, period: Period, anchor: Date,
+         now: Date, focusTime: Date, calendar: Calendar = .current) {
+        let interval = period.range(anchor, calendar: calendar)
+        range = interval
+        let selected = sessions.filter { scope.includes($0.project) }
+        let relevant = selected.filter { session in
+            session.spans.contains { span in
+                let end = span.end ?? focusTime
+                // Zero-duration entries must still be available to edit or delete.
+                return span.start < interval.end && (end > interval.start || span.start >= interval.start)
+            }
+        }
+        rows = relevant.sorted { $0.spans[0].start > $1.spans[0].start }
+        let summary = Totals(relevant, now: focusTime, range: interval)
+        totals = summary
+        allProjects = scope == .all ? summary : Totals(sessions, now: focusTime, range: interval)
+        lifetime = Totals(selected, now: focusTime, range: Period.all.range(now)).seconds
+        if period == .all {
+            previous = nil
+        } else {
+            let prior = period.range(interval.start.addingTimeInterval(-1), calendar: calendar)
+            previous = Totals(selected, now: focusTime, range: prior).seconds
+        }
+
+        let monday = Period.week.range(now, calendar: calendar).start
+        let start = calendar.date(byAdding: .day, value: -(Self.weekCount - 1) * 7, to: monday)!
+        let today = calendar.startOfDay(for: now)
+        var dates = [FocusDay]()
+        var cursor = start
+        while cursor <= today {
+            dates.append(FocusDay(date: cursor))
+            cursor = calendar.date(byAdding: .day, value: 1, to: cursor)!
+        }
+        // Split only the spans that intersect the chart. Calendar boundaries
+        // account for midnight, DST and days shorter or longer than 24 hours.
+        var bins = [Date: TimeInterval]()
+        let window = DateInterval(start: start, end: now)
+        for span in Totals.coverage(selected, now: focusTime, range: window) {
+            var left = span.start
+            while left < span.end {
+                let day = calendar.dateInterval(of: .day, for: left)!
+                let right = min(span.end, day.end)
+                bins[day.start, default: 0] += right.timeIntervalSince(left)
+                left = right
+            }
+        }
+        for index in dates.indices {
+            dates[index].seconds = bins[dates[index].date] ?? 0
+        }
+        days = dates
+    }
+}

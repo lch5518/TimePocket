@@ -47,16 +47,43 @@ enum Clock {
     }
 }
 struct Totals {
-    var seconds: TimeInterval = 0
-    var byProject: [UUID?: TimeInterval] = [:]
-    var count: Int = 0
+    /// Elapsed wall time for people, additive project time for attribution.
+    let seconds: TimeInterval
+    private(set) var projectSeconds: TimeInterval = 0
+    private(set) var byProject: [UUID?: TimeInterval] = [:]
+    private(set) var count: Int = 0
+
     init(_ sessions: [Session], now: Date, range: DateInterval) {
         for session in sessions {
             let n = session.seconds(at: now, in: range)
             guard n > 0 else { continue }
-            seconds += n
-            byProject[session.project, default:0] += n
+            projectSeconds += n
+            byProject[session.project, default: 0] += n
             count += 1
         }
+        seconds = byProject.count < 2 ? projectSeconds :
+            Self.coverage(sessions, now: now, range: range).reduce(0) { $0 + $1.duration }
+    }
+
+    /// Clip first, then merge across projects. Paused gaps stay uncovered.
+    static func coverage(_ sessions: [Session], now: Date, range: DateInterval) -> [DateInterval] {
+        var spans: [DateInterval] = []
+        for session in sessions {
+            for span in session.spans {
+                let start = max(range.start, span.start)
+                let end = min(range.end, span.end ?? now)
+                if start < end { spans.append(DateInterval(start: start, end: end)) }
+            }
+        }
+        spans.sort { $0.start < $1.start }
+        var merged: [DateInterval] = []
+        for span in spans {
+            if let last = merged.last, span.start <= last.end {
+                if span.end > last.end { merged[merged.count - 1].end = span.end }
+            } else {
+                merged.append(span)
+            }
+        }
+        return merged
     }
 }

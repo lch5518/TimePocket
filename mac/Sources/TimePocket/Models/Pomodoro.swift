@@ -67,17 +67,10 @@ extension Ledger {
         pomodoro = old
     }
 
-    var focusEnd: Date? {
-        guard plan.enabled, let s = current, s.running, let start = s.spans.last?.start else { return nil }
-        // Closed spans count toward the goal. Gaps between spans never do.
-        return start.addingTimeInterval(max(0, plan.duration - s.seconds(at: start)))
-    }
+    var focusEnd: Date? { timers.first?.deadline(plan: plan) }
 
     @discardableResult
     mutating func completeIfDue(at date: Date) throws -> Bool {
-        guard let end = focusEnd, date >= end, let session = current else { return false }
-        try closeSession(at: end)
-        plan.beginRest(after: end, project: session.project)
-        return true
+        try !advanceTimers(at: date).isEmpty
     }
 }

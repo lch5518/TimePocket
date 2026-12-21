@@ -1,10 +1,11 @@
 import AppKit
 
 enum MenuBarIcon: Equatable {
-    case flame, active, rest, ready, review
+    case flame, active, parallel, rest, ready, review
 
-    init(running: Bool?, needsReview: Bool, resting: Bool = false, ready: Bool = false) {
+    init(running: Bool?, needsReview: Bool, resting: Bool = false, ready: Bool = false, runningCount: Int = 0) {
         if needsReview { self = .review }
+        else if runningCount >= 2 { self = .parallel }
         else if ready { self = .ready }
         else if resting { self = .rest }
         else { self = running == true ? .active : .flame }
@@ -46,20 +47,42 @@ enum MenuBarIcon: Equatable {
             return image
         }
 
-        let ink = self == .active ? NSColor(srgbRed: 1, green: 0.49, blue: 0.05, alpha: 1) : .black
+        let lit = self == .active || self == .parallel
+        let ink = lit ? NSColor(srgbRed: 1, green: 0.49, blue: 0.05, alpha: 1) : .black
         let size = NSSize(width: 16, height: 16)
         let path = Self.flamePath()
         let icon = NSImage(size: size, flipped: true) { _ in
             guard let context = NSGraphicsContext.current?.cgContext else { return false }
             context.saveGState()
+            if self == .parallel {
+                // Keep both silhouettes within the original 16 pt notch budget.
+                context.saveGState()
+                context.translateBy(x: -1.3, y: 0)
+                context.scaleBy(x: 0.68, y: 0.68)
+                context.setFillColor(NSColor(srgbRed: 1, green: 0.69, blue: 0.17, alpha: 1).cgColor)
+                context.addPath(path)
+                context.fillPath(using: .evenOdd)
+                context.restoreGState()
+                context.translateBy(x: 3.7, y: 2)
+                context.scaleBy(x: 0.72, y: 0.72)
+                // Clear the overlap and a narrow separation line on any wallpaper.
+                context.saveGState()
+                context.setBlendMode(.clear)
+                context.setLineWidth(2.2)
+                context.setLineJoin(.round)
+                context.addPath(path)
+                context.drawPath(using: .fillStroke)
+                context.restoreGState()
+            } else {
+                context.scaleBy(x: 0.8, y: 0.8)
+            }
             context.setFillColor(ink.cgColor)
-            context.scaleBy(x: 0.8, y: 0.8)
             context.addPath(path)
             context.fillPath(using: .evenOdd)
             context.restoreGState()
             return true
         }
-        icon.isTemplate = self != .active
+        icon.isTemplate = !lit
         return icon
     }
 }

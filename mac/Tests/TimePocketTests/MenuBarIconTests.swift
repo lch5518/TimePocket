@@ -52,3 +52,17 @@ final class MenuBarIconTests: XCTestCase {
         XCTAssertEqual(paused.image().size, NSSize(width:16,height:16))
     }
 }
+
+extension MenuBarIconTests {
+    func testStackedFlamesRespectRunningCountAndNotchWidth() {
+        for count in 0...5 {
+            let icon = MenuBarIcon(running: count > 0, needsReview: false, runningCount: count)
+            XCTAssertEqual(icon, count == 0 ? .flame : count == 1 ? .active : .parallel)
+        }
+        XCTAssertEqual(MenuBarIcon(running: true, needsReview: true, runningCount: 3), .review)
+        let stacked = MenuBarIcon.parallel.image()
+        XCTAssertFalse(stacked.isTemplate)
+        XCTAssertEqual(stacked.size, MenuBarIcon.active.image().size)
+        XCTAssertNotEqual(stacked.tiffRepresentation, MenuBarIcon.active.image().tiffRepresentation)
+    }
+}

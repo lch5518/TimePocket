@@ -25,7 +25,7 @@ struct PocketView: View {
             if let recovery = store.recovery {
                 RecoveryView(store:store, end:recovery)
             } else {
-                timer
+                FocusControls(store: store)
                 if let undo = store.pending {
                     let left = max(1,Int(ceil(10 - store.now.timeIntervalSince(undo.date))))
                     Button {
@@ -38,7 +38,7 @@ struct PocketView: View {
                             Spacer()
                             Text(L10n.undo(left)).monospacedDigit().fixedSize()
                         }.font(.callout).padding(8).contentShape(Rectangle())
-                    }.buttonStyle(.plain).background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius:8))
+                    }.panelAction()
                     .padding(.bottom,8)
                 } else if let id = store.justSaved {
                     HStack {
@@ -52,16 +52,18 @@ struct PocketView: View {
                     Text(L10n.projects).font(.headline)
                     Spacer()
                     if !adding && !items.isEmpty {
-                        Button { begin() } label: { Label(L10n.add,systemImage:"plus") }
-                            .buttonStyle(.borderless).keyboardShortcut("n").help(L10n.addProject)
+                        Button { begin() } label: { Label(L10n.addProject, systemImage: "plus") }
+                            .labelStyle(.iconOnly).buttonBorderShape(.circle).panelAction()
+                            .keyboardShortcut("n").help(L10n.addProject)
+                            .accessibilityIdentifier("project.add")
                     }
-                }.frame(height:36)
+                }.frame(minHeight:38)
                 if adding { creation }
                 if items.isEmpty && !adding {
                     Button { begin() } label: {
                         Label(L10n.newProject,systemImage:"plus").fontWeight(.medium)
-                            .frame(maxWidth:.infinity,minHeight:38)
-                    }.buttonStyle(.borderedProminent)
+                            .frame(maxWidth: .infinity)
+                    }.controlSize(.large).panelAction(prominent: true).keyboardShortcut("n")
                 }
                 if !items.isEmpty { projectList }
                 Divider().padding(.top,6)
@@ -69,108 +71,38 @@ struct PocketView: View {
                     store.perform { try store.select(nil) }
                 } label: {
                     HStack {
-                        Text(store.ledger.current != nil && store.ledger.current?.project == nil ? L10n.unassigned : L10n.withoutProject)
+                        Text(store.ledger.timer(for: nil) != nil ? L10n.unassigned : L10n.withoutProject)
+                            .lineLimit(1)
+                        Spacer(minLength: 4)
                         if let n = store.today.byProject[nil] { Text(Clock.brief(n)).monospacedDigit() }
-                    }.foregroundStyle(.secondary).frame(maxWidth:.infinity,minHeight:30).contentShape(Rectangle())
+                    }.font(.callout).foregroundStyle(.secondary).padding(.horizontal, 6).frame(maxWidth:.infinity,minHeight:34).contentShape(Rectangle())
                 }.buttonStyle(.plain)
             }
         }
         .padding(.horizontal,16).padding(.top,12).padding(.bottom,7)
         .frame(width:348)
-        .tint(.orange)
         .onAppear { if !adding { keyboard = true } }
         .onExitCommand { if adding { cancel() } else { store.hide() } }
     }
 
     private var header: some View {
-        HStack(spacing: 13) {
-            Text("Time Pocket").font(.system(size:15, weight:.semibold))
+        HStack {
+            Text("Time Pocket").font(.system(size: 15, weight: .semibold))
             Spacer()
-            Button { store.records(nil) } label: { Label(L10n.history, systemImage:"chart.bar") }.help(L10n.viewHistory)
-            Button { store.settings(nil) } label: { Label(L10n.settings,systemImage:"gearshape") }
-                .labelStyle(.iconOnly).help(L10n.settings).keyboardShortcut(",")
-        }.buttonStyle(.plain).foregroundStyle(.primary).frame(height:24).padding(.bottom,10)
-    }
-
-    @ViewBuilder private var timer: some View {
-        let plan = store.ledger.plan
-        if let active = store.ledger.current {
-            VStack(spacing: 3) {
-                HStack(spacing:6) {
-                    Image(systemName:active.running ? "circle.fill" : "pause.fill").font(.system(size:8))
-                        .foregroundStyle(active.running ? Color.orange : Color.secondary)
-                    Text(store.ledger.name(active.project)).lineLimit(1).fontWeight(.semibold)
-                    Text(active.pause?.label ?? (plan.enabled ? L10n.focus : L10n.running)).foregroundStyle(.secondary).fixedSize()
-                    if plan.enabled { Text(plan.roundLabel).monospacedDigit().fixedSize() }
-                }.padding(.horizontal,4)
-                timerDigits(store.countdown ?? Clock.full(store.elapsed),
-                            label:plan.enabled ? L10n.remaining : L10n.focusSession)
-                HStack(spacing:8) {
-                    if plan.enabled {
-                        Text(L10n.elapsed + " " + Clock.full(store.elapsed))
-                        Text("·")
-                    }
-                    Text(L10n.todayTotal + " " + Clock.full(store.today.seconds))
-                }.font(.system(size:plan.enabled ? 12 : 14)).monospacedDigit().foregroundStyle(.secondary)
-                    .lineLimit(1).minimumScaleFactor(0.85)
-                HStack(spacing:10) {
-                    Button { store.perform { try store.toggle() } } label: {
-                        Text(active.running ? L10n.pause : L10n.resume).frame(maxWidth:.infinity)
-                    }
-                    Button { store.perform { try store.finish() } } label: {
-                        Text(L10n.finish).frame(maxWidth:.infinity)
-                    }.buttonStyle(.borderedProminent)
-                }.controlSize(.large).padding(.top,10)
-            }.frame(maxWidth:.infinity).padding(.vertical,12)
-        } else if let rest = plan.rest {
-            VStack(spacing:3) {
-                Label(store.ready ? L10n.restOver : (rest.isLong ? L10n.longBreak : L10n.shortBreak),
-                      systemImage:store.ready ? "checkmark.circle" : "cup.and.saucer.fill").font(.headline)
-                if store.ready {
-                    Text(L10n.focus + " " + plan.roundLabel + "  ·  " + L10n.length(plan.focusMinutes))
-                        .font(.title2).fontWeight(.medium).padding(.vertical,10)
-                } else if let remaining = store.countdown {
-                    timerDigits(remaining, label:L10n.remaining)
-                }
-                HStack(spacing:8) {
-                    Text(store.ledger.name(rest.project)).lineLimit(1)
-                    Text("·")
-                    Text(L10n.todayTotal + " " + Clock.full(store.today.seconds)).monospacedDigit().fixedSize()
-                }.foregroundStyle(.secondary)
-                HStack(spacing:10) {
-                    Button { store.perform { try store.finish() } } label: {
-                        Text(L10n.endCycle).frame(maxWidth:.infinity)
-                    }
-                    Button { store.perform { try store.select(rest.project) } } label: {
-                        Text(store.ready ? L10n.nextFocus : L10n.skipBreak).frame(maxWidth:.infinity)
-                    }.buttonStyle(.borderedProminent)
-                }.controlSize(.large).padding(.top,10)
-            }.frame(maxWidth:.infinity).padding(.vertical,12)
-        } else {
-            VStack(alignment:.leading,spacing:3) {
-                Text(L10n.todayTotal).font(.callout).foregroundStyle(.secondary)
-                Text(Clock.full(store.today.seconds))
-                    .font(.system(size:34,weight:.medium,design:.rounded)).monospacedDigit()
-                Picker(L10n.timerMode, selection:Binding(get:{ store.ledger.plan.enabled }, set:{ enabled in
-                    store.perform {
-                        try store.change {
-                            guard !$0.timerInUse else { throw Problem(L10n.finishFirst) }
-                            $0.plan.enabled = enabled
-                        }
-                    }
-                })) {
-                    Text(L10n.stopwatch).tag(false)
-                    Text(L10n.pomodoro + " · " + L10n.length(plan.focusMinutes)).tag(true)
-                }.pickerStyle(.segmented).labelsHidden().padding(.top,7)
-                    .accessibilityLabel(L10n.timerMode).help(L10n.pomoHint)
-            }.padding(.top,4).padding(.bottom,12)
-        }
-    }
-
-    private func timerDigits(_ value: String, label: String) -> some View {
-        Text(value)
-            .font(.system(size:42,weight:.medium,design:.rounded)).monospacedDigit()
-            .lineLimit(1).minimumScaleFactor(0.7).accessibilityLabel(label + value)
+            HStack(spacing: 0) {
+                Button { store.records(nil) } label: {
+                    Label(L10n.history, systemImage: "chart.bar.xaxis")
+                        .frame(width: 34, height: 30).contentShape(Rectangle())
+                }.help(L10n.viewHistory).accessibilityIdentifier("panel.history")
+                Divider().frame(height: 14)
+                Button { store.settings(nil) } label: {
+                    Label(L10n.settings, systemImage: "gearshape")
+                        .frame(width: 34, height: 30).contentShape(Rectangle())
+                }.help(L10n.settings).keyboardShortcut(",").accessibilityIdentifier("panel.settings")
+            }
+            .labelStyle(.iconOnly).font(.system(size: 14, weight: .medium))
+            .pocketNavigation()
+        }.padding(.bottom, 5)
     }
 
     private var creation: some View {
@@ -181,9 +113,9 @@ struct PocketView: View {
             HStack {
                 Button(L10n.cancel) { cancel() }.buttonStyle(.plain)
                 Spacer()
-                Button(L10n.addOnly) { add(false) }
-                Button(L10n.addAndStart) { add(true) }.buttonStyle(.borderedProminent)
-            }
+                Button(L10n.addOnly) { add(false) }.panelAction()
+                Button(L10n.addAndStart) { add(true) }.panelAction(prominent: true)
+            }.pocketActionGroup()
         }.padding(.bottom,10)
     }
 
@@ -207,7 +139,7 @@ struct PocketView: View {
             ScrollView {
                 VStack(spacing:0) {
                 ForEach(Array(items.enumerated()),id:\.element.id) { index,p in
-                    ProjectRow(p:p, active:store.ledger.current, seconds:totals.byProject[p.id] ?? 0,
+                    ProjectRow(p:p, timer:store.ledger.timer(for: p.id), seconds:totals.byProject[p.id] ?? 0,
                                selected:keyboard && selected == p.id) {
                         store.perform { try store.select(p.id) }
                     }
@@ -239,12 +171,12 @@ struct PocketView: View {
                         }
                         .exclusively(before:TapGesture().onEnded { store.perform { try store.select(p.id) } }))
                     .contextMenu {
-                        Button(L10n.editNameKey) { store.settings(p.id) }
-                        Button(L10n.moveUp) { move(p,-1) }.disabled(items.first?.id == p.id)
-                        Button(L10n.moveDown) { move(p,1) }.disabled(items.last?.id == p.id)
+                        Button(L10n.editNameKey, systemImage: "pencil") { store.settings(p.id) }
+                        Button(L10n.moveUp, systemImage: "arrow.up") { move(p,-1) }.disabled(items.first?.id == p.id)
+                        Button(L10n.moveDown, systemImage: "arrow.down") { move(p,1) }.disabled(items.last?.id == p.id)
                         Divider()
-                        Button(L10n.archive) { store.perform { try store.change { try $0.archive(p.id) } } }
-                            .disabled(store.ledger.current?.project == p.id)
+                        Button(L10n.archive, systemImage: "archivebox") { store.perform { try store.change { try $0.archive(p.id) } } }
+                            .disabled(store.ledger.timer(for: p.id) != nil)
                     }
                 }
                 }.coordinateSpace(name:"projectStack")
@@ -275,22 +207,29 @@ struct PocketView: View {
 private struct ProjectRow: View {
     @Environment(\.locale) private var locale
     let p: Project
-    let active: Session?
+    let timer: ProjectTimer?
     let seconds: TimeInterval
     let selected: Bool
     let choose: () -> Void
     @State private var over = false
     var body: some View {
-        let live = p.id == active?.project
-        HStack(spacing:8) {
+        let live = timer != nil
+        let running = timer?.running == true
+        let icon = timer?.rest != nil ? "cup.and.saucer" : (running ? "waveform" : "pause.circle")
+        let state = timer?.rest.map { $0.isLong ? L10n.longBreak : L10n.shortBreak } ?? (running ? L10n.running : L10n.paused)
+        HStack(spacing: 9) {
+            Image(systemName: live ? icon : (over ? "line.3.horizontal" : "folder"))
+                .font(.system(size: 14, weight: .medium))
+                .frame(width: 17).foregroundStyle(running ? Color.orange : Color.secondary)
+                .accessibilityHidden(true)
             Text(p.name).fontWeight(live ? .semibold : .regular).lineLimit(1)
-            if live { Text(active?.running == true ? L10n.running : L10n.paused).font(.caption).fixedSize() }
+            if live { Text(state).font(.caption).foregroundStyle(.secondary).fixedSize() }
             Spacer(minLength:0)
             Text(Clock.brief(seconds,language:locale.language.languageCode?.identifier == "ko" ? .korean : .english)).foregroundStyle(.secondary).monospacedDigit().fixedSize()
-        }.padding(.horizontal,10).frame(height:38)
-        .background(live ? Color.orange.opacity(0.16) : Color.primary.opacity(over ? 0.09 : 0.035),
+        }.padding(.horizontal,8).frame(height:38)
+        .background(live ? Color.orange.opacity(0.13) : Color.primary.opacity(over ? 0.08 : 0),
                     in: RoundedRectangle(cornerRadius:8))
-        .overlay { if selected { RoundedRectangle(cornerRadius:8).stroke(.orange,lineWidth:1.5) } }
+        .overlay { if selected { RoundedRectangle(cornerRadius:8).strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor),lineWidth:2) } }
         .frame(height:40).contentShape(Rectangle()).onHover { over = $0 }
         .help(p.name)
         .accessibilityElement(children:.combine).accessibilityAddTraits(.isButton)
@@ -304,12 +243,18 @@ private struct RecoveryView: View {
     var body: some View {
         VStack(alignment:.leading,spacing:12) {
             Label(L10n.confirmTime,systemImage:"clock.badge.exclamationmark").font(.headline)
-            Text(store.ledger.name(store.ledger.current?.project) + " · " + Clock.full(store.elapsed)).font(.title2).monospacedDigit()
+            if store.ledger.runningCount > 1 {
+                Text(L10n.runningCount(store.ledger.runningCount)).font(.headline)
+                Text(store.ledger.timers.filter(\.running).map { store.ledger.name($0.project) }.joined(separator: ", "))
+                    .lineLimit(3).foregroundStyle(.secondary)
+            } else {
+                Text(store.ledger.name(store.ledger.current?.project) + " · " + Clock.full(store.elapsed)).font(.title2).monospacedDigit()
+            }
             Text(L10n.lastKnown)
                 .fixedSize(horizontal:false,vertical:true).foregroundStyle(.secondary)
             DateTimeField(L10n.end,selection:$end)
             Button(L10n.saveThrough) { store.perform { try store.resolve(end) } }
-                .buttonStyle(.borderedProminent)
+                .panelAction(prominent: true)
         }.padding(.vertical,12)
     }
 }

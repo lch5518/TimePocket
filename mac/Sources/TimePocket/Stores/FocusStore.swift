@@ -55,7 +55,11 @@ final class FocusStore: ObservableObject {
         if state.current?.running == true { recovery = state.lastSeen }
     }
 
-    var time: Date { min(recovery ?? now, ledger.focusEnd ?? .distantFuture) }
+    var time: Date { min(recovery ?? now, ledger.nextDeadline ?? .distantFuture) }
+    var parallel: Bool { ledger.parallelEnabled ?? true }
+    var recoveringStart: Date? {
+        ledger.activeSessions.filter(\.running).compactMap { $0.spans.last?.start }.max()
+    }
     var ready: Bool { ledger.plan.rest.map { now >= $0.end } ?? false }
     var countdown: String? {
         if let rest = ledger.plan.rest { return Clock.countdown(rest.end.timeIntervalSince(now)) }
@@ -83,16 +87,16 @@ final class FocusStore: ObservableObject {
             pending = nil
             reveal()
         }
-        let breakEnded = ledger.plan.rest.map { now < $0.end && date >= $0.end } ?? false
+        let breakEnded = ledger.timers.compactMap(\.rest).contains { now < $0.end && date >= $0.end }
         now = date
         uptime = next
         if breakEnded && ledger.plan.sound { playChime() }
         if let pending, !(0..<10).contains(date.timeIntervalSince(pending.date)) { self.pending = nil }
         if date >= savedUntil, justSaved != nil { justSaved = nil }
-        if recovery == nil, let end = ledger.focusEnd, date >= end {
+        if recovery == nil, let end = ledger.nextDeadline, date >= end {
             do {
                 var state = ledger
-                try state.completeIfDue(at: date)
+                try state.advanceTimers(at: date)
                 try commit(state, at: date, uptime: next)
                 return
             } catch {
@@ -130,7 +134,8 @@ final class FocusStore: ObservableObject {
             if keysChanged { try? updateKeys(ledger.shortcuts) }
             throw error
         }
-        let beganBreak = ledger.plan.rest == nil && proposed.plan.rest != nil
+        let previousBreaks = ledger.timers.compactMap(\.rest)
+        let beganBreak = proposed.timers.compactMap(\.rest).contains { !previousBreaks.contains($0) }
         ledger = proposed
         if invalidateUndo { pending = nil; justSaved = nil }
         now = date
@@ -160,23 +165,34 @@ final class FocusStore: ObservableObject {
         var next = ledger
         var target = id
         if let newName { target = try next.saveProject(newName) }
-        let undo = start ? try next.select(target, at: stamp) : nil
+        var undo: SwitchUndo?
+        if start {
+            if parallel { try next.startAlongside(target, at: stamp) }
+            else { undo = try next.select(target, at: stamp) }
+        }
         try commit(next)
         pending = undo
-        if start { hide() }
+        if start && !parallel { hide() }
     }
 
     func toggle() throws {
-        guard let s = ledger.current else { return }
-        if s.running { try change { try $0.pause(.manual, at: Date()) } }
-        else { try select(s.project) }
+        guard let active = ledger.current else { return }
+        try toggle(active.project)
+    }
+
+    func toggle(_ project: UUID?) throws {
+        try change { try $0.toggleTimer(project, at: Date()) }
     }
 
     func finish() throws {
-        guard ledger.timerInUse else { return }
-        let id = ledger.current?.id
-        try change { try $0.finish(at: Date()) }
-        guard ledger.plan.rest == nil else { return }
+        guard let timer = ledger.timers.first else { return }
+        try finish(timer.project)
+    }
+
+    func finish(_ project: UUID?) throws {
+        guard let timer = ledger.timer(for: project) else { return }
+        try change { try $0.finishTimer(project, at: Date()) }
+        guard let id = timer.session?.id, ledger.timer(for: project) == nil else { return }
         justSaved = id
         savedUntil = now.addingTimeInterval(4)
     }
@@ -196,7 +212,7 @@ final class FocusStore: ObservableObject {
     func suspend(_ reason: Pause) throws {
         pending = nil
         guard ledger.current?.running == true, recovery == nil else { return }
-        do { try change { try $0.pause(reason, at: Date()) } }
+        do { try change { try $0.suspendAll(reason, at: Date()) } }
         catch {
             recovery = now
             throw error
@@ -204,10 +220,10 @@ final class FocusStore: ObservableObject {
     }
 
     func resolve(_ end: Date) throws {
-        guard recovery != nil, let start = ledger.current?.spans.last?.start else { return }
+        guard recovery != nil, let start = recoveringStart else { return }
         guard end >= start, end <= max(Date(), recovery!) else { throw Problem(L10n.endAfterStart) }
         var next = ledger
-        try next.finish(at: end)
+        try next.resolveRunning(at: end)
         try commit(next)
         recovery = nil
         refresh()
@@ -217,9 +233,18 @@ final class FocusStore: ObservableObject {
         guard let session else { return }
         try change { state in
             guard let i = state.history.firstIndex(where: { $0.id == session.id }) else { throw Problem(L10n.sessionMissing) }
+            let stamp = Date()
             for span in session.spans {
-                guard let end = span.end, end > span.start, end <= Date() else {
+                guard let end = span.end, end > span.start, end <= stamp else {
                     throw Problem(L10n.invalidEnd)
+                }
+                let interval = DateInterval(start: span.start, end: end)
+                if state.version == 1, state.parallelEnabled != false,
+                   state.sessions.contains(where: { other in
+                       other.id != session.id && other.project != session.project &&
+                       other.seconds(at: stamp, in: interval) > 0
+                   }) {
+                    state.version = 2
                 }
             }
             state.history[i] = session

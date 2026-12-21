@@ -91,6 +91,15 @@ enum L10n {
     static var replace: String { AppLanguage.current.choose("Replace", "교체") }
     static var add: String { AppLanguage.current.choose("Add", "추가") }
 
+    static var parallelTimers: String { AppLanguage.current.choose("Run projects in parallel", "여러 프로젝트 동시 실행") }
+    static var parallelHint: String { AppLanguage.current.choose("Start another project without stopping the first. Overlapping time counts once in the daily total.", "다른 프로젝트를 눌러도 기존 타이머는 계속돼요. 오늘 누적에는 겹치는 시간을 한 번만 계산해요.") }
+    static var exclusiveHint: String { AppLanguage.current.choose("Selecting another project saves the current session and starts the next.", "다른 프로젝트를 누르면 지금 몰입을 저장하고 새 프로젝트를 시작해요.") }
+    static var parallelBusy: String { AppLanguage.current.choose("Finish the other timers before turning this off.", "타이머가 하나만 남아야 동시 실행을 끌 수 있어요.") }
+    static func runningCount(_ n: Int) -> String { AppLanguage.current.choose("\(n) running", "\(n)개 진행 중") }
+    static var projectHours: String { AppLanguage.current.choose("Project hours", "프로젝트 합계") }
+    static var overlapHint: String { AppLanguage.current.choose("Overlapping time is counted once. Project shares use the sum of all project timers.", "몰입 시간에서 겹친 구간은 한 번만 세고, 프로젝트 비중은 각 프로젝트 시간의 합으로 계산해요.") }
+    static var timers: String { AppLanguage.current.choose("Timers", "타이머") }
+
     // Timer and projects
     static var idle: String { AppLanguage.current.choose("Idle", "대기") }
     static var running: String { AppLanguage.current.choose("Focusing", "몰입 중") }
@@ -150,12 +159,12 @@ enum L10n {
     static var keepTiming: String { AppLanguage.current.choose("Keep timing", "계속 기록") }
     static var undoSwitch: String { AppLanguage.current.choose("Undo a project switch", "프로젝트 전환 취소") }
     static var withinTen: String { AppLanguage.current.choose("Within 10 seconds", "전환 후 10초 이내") }
-    static var quitHint: String { AppLanguage.current.choose("Quitting pauses your active session.", "진행 중인 몰입은 멈춘 상태로 보관합니다.") }
+    static var quitHint: String { AppLanguage.current.choose("Quitting pauses all running timers.", "진행 중인 몰입은 멈춘 상태로 보관합니다.") }
     static var togglePanel: String { AppLanguage.current.choose("Show or hide panel", "패널 열기 및 닫기") }
     static var toggleTimer: String { AppLanguage.current.choose("Pause or resume", "일시정지 및 재개") }
     static var globalKeys: String { AppLanguage.current.choose("Global shortcuts", "전역 단축키") }
     static var shortcutHelp: String { AppLanguage.current.choose("Click a button and press a key with ⌃, ⌥ or ⌘. Try ⌃⇧1. Press Esc to cancel.", "버튼을 누른 뒤 ⌃, ⌥, ⌘ 중 하나 이상과 다른 키를 함께 누르세요. 예를 들어 ⌃⇧1을 쓸 수 있어요. Esc로 취소합니다.") }
-    static var switchKeys: String { AppLanguage.current.choose("Start or switch projects", "프로젝트 시작 및 전환") }
+    static var switchKeys: String { AppLanguage.current.choose("Start or resume projects", "프로젝트 시작 및 재개") }
     static var noProjects: String { AppLanguage.current.choose("Add a project first.", "프로젝트를 먼저 추가해 주세요.") }
     static var keyInUse: String { AppLanguage.current.choose("Another action already uses that shortcut.", "이미 다른 동작에 지정한 키예요.") }
     static var clearShortcut: String { AppLanguage.current.choose("Clear shortcut", "단축키 해제") }
@@ -167,7 +176,7 @@ enum L10n {
     static var exportBackup: String { AppLanguage.current.choose("Export Backup…", "백업 내보내기…") }
     static var restoreBackup: String { AppLanguage.current.choose("Restore Backup…", "백업 복원…") }
     static var manualBackup: String { AppLanguage.current.choose("Manual backup", "수동 백업") }
-    static var backupBusy: String { AppLanguage.current.choose("Finish the current session before exporting or restoring a backup.", "진행 중인 몰입을 마친 뒤 백업하거나 복원할 수 있어요.") }
+    static var backupBusy: String { AppLanguage.current.choose("Finish all timers and breaks before exporting or restoring a backup.", "모든 타이머와 휴식을 마친 뒤 백업하거나 복원할 수 있어요.") }
     static var backupHint: String { AppLanguage.current.choose("The JSON file contains unencrypted projects, sessions, notes and shortcuts. Save it somewhere private.", "프로젝트, 기록, 메모와 단축키를 암호화하지 않은 JSON 파일로 저장합니다. 안전한 위치를 선택하세요.") }
 
     // History

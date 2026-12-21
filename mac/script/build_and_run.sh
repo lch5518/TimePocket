@@ -18,8 +18,23 @@ if [[ "$MODE" != "--package" ]]; then
     fi
   done
 fi
-swift build --disable-sandbox --cache-path "$PWD/.cache" -c "$CONFIG" --product TimePocket
-BIN="$(swift build --disable-sandbox --cache-path "$PWD/.cache" -c "$CONFIG" --show-bin-path)/TimePocket"
+# Give Clang the SDK root explicitly. Otherwise Swift Build can stamp the
+# deployment target (14.0) as the linked SDK and macOS uses legacy controls.
+SDK="$(xcrun --sdk macosx --show-sdk-path)"
+BUILD=(--disable-sandbox --cache-path "$PWD/.cache" -c "$CONFIG" --sdk "$SDK")
+SDK_VERSION="$(/usr/libexec/PlistBuddy -c 'Print :Version' "$SDK/SDKSettings.plist")"
+if (( ${SDK_VERSION%%.*} >= 26 )); then
+  BUILD+=(-Xswiftc -Xclang-linker -Xswiftc -isysroot -Xswiftc -Xclang-linker -Xswiftc "$SDK")
+fi
+swift build "${BUILD[@]}" --product TimePocket
+BIN="$(swift build "${BUILD[@]}" --show-bin-path)/TimePocket"
+if (( ${SDK_VERSION%%.*} >= 26 )); then
+  linked_sdk="$(otool -l "$BIN" | awk '/LC_BUILD_VERSION/ { found=1 } found && $1=="sdk" { print $2; found=0 }')"
+  if [[ -z "$linked_sdk" ]] || (( ${linked_sdk%%.*} < 26 )); then
+    echo "Time Pocket requires a linked SDK of 26+ for Liquid Glass (found $linked_sdk)." >&2
+    exit 1
+  fi
+fi
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp Resources/Info.plist "$APP/Contents/"
 cp Resources/FlameIcon.icns "$APP/Contents/Resources/"

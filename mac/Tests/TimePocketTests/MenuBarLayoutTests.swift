@@ -32,7 +32,7 @@ final class MenuBarLayoutTests: XCTestCase {
         XCTAssertEqual(short.availableWidth,80)
     }
 
-    func testOffscreenOrObscuredItemNeedsSeparatePanel() {
+    func testHiddenOrObscuredItemNeedsFallbackAnchor() {
         for situation in [layout(x:752,width:35),layout(x:-500,width:80),
                           layout(x:950,width:50,visible:false),layout(x:1513,width:35)] {
             XCTAssertFalse(situation.canAnchor)
@@ -69,5 +69,26 @@ final class MenuBarLayoutTests: XCTestCase {
         XCTAssertEqual(label("01:01:30",width:9)," 01:01:30")
         XCTAssertEqual(label("25:00",width:0),"")
         XCTAssertEqual(label("",width:100),"")
+    }
+}
+
+extension MenuBarLayoutTests {
+    func testClickedButtonWinsOverConservativeNotchEstimate() {
+        let nearNotch = layout(x: 840, width: 50, visible: false)
+        XCTAssertFalse(nearNotch.canPresent(at: nil))
+        XCTAssertTrue(nearNotch.canPresent(at: CGPoint(x: 866, y: 965)))
+        XCTAssertFalse(nearNotch.canPresent(at: CGPoint(x: -344, y: 965)))
+    }
+
+    func testHiddenItemUsesTopEdgeOnCorrectScreen() {
+        let screen = CGRect(x: -1512, y: 50, width: 1512, height: 982)
+        let visible = CGRect(x: -1512, y: 120, width: 1512, height: 875)
+        let frame = MenuBarLayout.anchorFrame(screen: screen, visible: visible, barHeight: 24, click: nil)
+        XCTAssertEqual(frame.minY, 995)
+        XCTAssertEqual(frame.midX, -48)
+        let clicked = MenuBarLayout.anchorFrame(screen: screen, visible: screen, barHeight: 24,
+                                                click: CGPoint(x: -250, y: 1022))
+        XCTAssertEqual(clicked.midX, -250)
+        XCTAssertEqual(clicked.minY, 1008)
     }
 }
