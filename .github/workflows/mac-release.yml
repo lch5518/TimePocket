@@ -44,6 +44,9 @@ jobs:
         working-directory: mac
         run: swift test
 
+      - name: Prepare Finder layout tools
+        run: mac/script/dmg/setup.sh
+
       - name: Package private preview
         if: steps.channel.outputs.kind == 'preview'
         run: mac/script/package_dmg.sh "$GITHUB_REF_NAME"

@@ -16,6 +16,7 @@ if [[ -z "$preview" ]]; then
   : "${NOTARY_PROFILE:?Stable releases require a notarytool keychain profile}"
 fi
 
+[[ -x .cache/dmg-tools/bin/python ]] || fail "Run ./script/dmg/setup.sh first."
 mkdir -p .cache dist
 temp=$(mktemp -d "$PWD/.cache/dmg.XXXXXXXX")
 trap 'rm -rf "$temp"' EXIT
@@ -28,9 +29,8 @@ DIST_DIR="$stage" CONFIGURATION=release ./script/build_and_run.sh --package
 install -m 644 ../LICENSE "$app/Contents/Resources/LICENSE"
 # Clean only the new staging copy, before it is signed.
 xattr -cr "$app"
-ln -s /Applications "$stage/Applications"
 if [[ -n "$preview" ]]; then
-  echo "Private preview: ad hoc signature, no Apple notarization."
+  echo "Test preview: ad hoc signature, no Apple notarization."
   codesign --force --sign - "$app"
 else
   codesign --force --sign "$DEVELOPER_ID" --options runtime --timestamp "$app"
@@ -38,9 +38,11 @@ else
 fi
 codesign --verify --strict --verbose=2 "$app"
 
-# Preserve signed resource metadata. Optical hybrid images add FinderInfo
-# to files such as the app icon, which breaks strict verification on mount.
-hdiutil create -fs HFS+ -format UDZO -volname "Time Pocket" -srcfolder "$stage" "$image"
+# Render both resolutions. dmgbuild creates the alias on the mounted HFS+
+# volume and writes icon positions without requiring a Finder session.
+swift -module-cache-path "$PWD/.cache/clang" script/dmg/artwork.swift "$temp"
+tiffutil -cathidpicheck "$temp/background-1.tiff" "$temp/background-2.tiff" -out "$temp/background.tiff"
+.cache/dmg-tools/bin/python script/dmg/installer.py build "$image" "$app" "$temp/background.tiff"
 if [[ -z "$preview" ]]; then
   codesign --sign "$DEVELOPER_ID" --identifier app.timepocket.mac.dmg --timestamp "$image"
   auth=(--keychain-profile "$NOTARY_PROFILE")

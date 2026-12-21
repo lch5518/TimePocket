@@ -13,19 +13,32 @@ The three version numbers must match `CFBundleShortVersionString` in [Info.plist
 
 The preview uses the normal app identifier and local database. Quit other copies before opening it. Back up existing data before testing. See [backup compatibility](README.md#protect-your-records). A preview can be blocked by macOS on another Mac. In that case, build locally from the tagged source or wait for a notarized build.
 
-## Build a local preview
+## Test the installer on dev
 
-From `mac/` on Apple Silicon with Xcode developer tools, run these commands.
+Changes to Mac packaging scripts, resources or the [installer workflow](../.github/workflows/mac-installer.yml) on `dev` run a read-only GitHub Actions job. It builds an ad hoc candidate using the next preview number, mounts it and verifies the Finder settings, app signature, icon, license and Applications shortcut. Download the DMG and checksum from the run's **Artifacts** for seven days. The job creates no tag or release and never uses signing credentials. Anyone with access to the public workflow can download its artifacts.
+
+The Finder window uses a static 1×/2× TIFF with a directional trail. Only the two native icons are visible. The [animated drag guide](README.md#from-the-app-to-applications) uses the same positions in `script/dmg/layout.json`. To regenerate it from `mac/`, run the following on a Mac.
 
 ```sh
-swift test
-./script/package_dmg.sh mac-v1.2.0-preview.2
-./script/verify_dmg.sh mac-v1.2.0-preview.2
+mkdir -p .cache/installer
+swift script/dmg/artwork.swift .cache/installer --guide
+cp .cache/installer/mac-install.gif ../docs/images/mac-install.gif
 ```
 
-The first script creates a compressed read-only disk image and a matching `.sha256` file in `mac/dist/`. It checks the bundle, architecture and compressed image. The second script needs a Mac that can mount disk images. It mounts read-only, checks the shortcut, executable, version, resources and signature, then detaches the image.
+## Build a local preview
 
-To check a downloaded pair in the same directory, run `shasum -a 256 -c TimePocket-1.2.0-preview.2-arm64.dmg.sha256`. Open the DMG and drag **Time Pocket** to **Applications**. Launch from Applications and look for the flame in the menu bar.
+From `mac/` on Apple Silicon with Xcode developer tools and Python 3.9+, run these commands. Setup installs pinned packaging tools in a local virtual environment. Run it again after dependency changes.
+
+```sh
+./script/dmg/setup.sh
+swift test
+./script/package_dmg.sh mac-v1.2.0-preview.3
+./script/verify_dmg.sh mac-v1.2.0-preview.3
+```
+
+The packaging script creates a compressed read-only disk image and a matching `.sha256` file in `mac/dist/`. It checks the bundle, architecture and compressed image. The verification script needs a Mac that can mount disk images. It mounts read-only, checks the shortcut, executable, version, resources and signature, then detaches the image.
+
+To check a downloaded pair in the same directory, run `shasum -a 256 -c TimePocket-1.2.0-preview.3-arm64.dmg.sha256`. Open the DMG and drag **Time Pocket** to **Applications**. Launch from Applications and look for the flame in the menu bar.
 
 ## Publish a private preview
 

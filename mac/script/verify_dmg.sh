@@ -19,6 +19,8 @@ cleanup() {
 }
 hdiutil attach -readonly -nobrowse -mountpoint "$volume" "dist/$name"
 trap cleanup EXIT
+.cache/dmg-tools/bin/python script/dmg/installer.py verify "$volume"
+cmp Resources/FlameIcon.icns "$volume/.VolumeIcon.icns"
 app="$volume/Time Pocket.app"
 [[ "$(readlink "$volume/Applications")" == /Applications ]]
 [[ -x "$app/Contents/MacOS/TimePocket" ]]

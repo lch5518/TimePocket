@@ -6,9 +6,15 @@ Time Pocket runs in the menu bar on Apple Silicon Macs with macOS 14 or later. I
 
 [Download 1.2.0 Preview 2 (DMG)](https://github.com/lch5518/TimePocket/releases/download/mac-v1.2.0-preview.2/TimePocket-1.2.0-preview.2-arm64.dmg) · [Installation guide](../README.md#install-on-mac) · [SHA-256 checksum](https://github.com/lch5518/TimePocket/releases/download/mac-v1.2.0-preview.2/TimePocket-1.2.0-preview.2-arm64.dmg.sha256)
 
-Apple has not notarized this preview. If macOS blocks it, [build the same version from source](../README.md#build-the-mac-app-from-source). If you already use Time Pocket, [back up your records](#protect-your-records) before replacing the app.
+This preview uses an ad hoc signature and has no Apple notarization. If macOS [cannot check the app for malicious software](https://support.apple.com/102445), [build the same version from source](../README.md#build-the-mac-app-from-source). If you already use Time Pocket, [back up your records](#protect-your-records) before replacing the app.
 
 To verify the download, save the DMG and checksum in the same folder. In that folder, run `shasum -a 256 -c TimePocket-1.2.0-preview.2-arm64.dmg.sha256` and check that the result says `OK`.
+
+### From the app to Applications
+
+Drag the flame icon onto the Applications folder, then launch Time Pocket from Applications. The animation shows the new installer layout on `dev`. The published Preview 2 has a different icon order.
+
+![A pointer drags Time Pocket from the left to the Applications folder on the right.](../docs/images/mac-install.gif)
 
 ## Build and run
 
@@ -27,7 +33,7 @@ The package command builds and verifies a locally signed app. It does not provid
 - To try sample projects without writing real records, close the regular instance to avoid shortcut conflicts. Run `./script/build_and_run.sh --package` for a debug build, then `open -n "dist/Time Pocket.app" --args --preview-session`.
 - The Finder icon and menu bar share the flame shape. Run `./script/generate_icon.sh` to regenerate the app icon from `script/icon.swift`.
 
-For local DMG packaging and signed GitHub releases, see the [Mac release guide](RELEASING.md). While the repository is public, the workflow rejects new preview tags before building. Existing downloads remain available.
+For installer test builds and signed GitHub releases, see the [Mac release guide](RELEASING.md). The release workflow rejects new preview tags while the repository is public. The separate installer check on `dev` creates a temporary test artifact without publishing a release.
 
 ## Start your first session
 
