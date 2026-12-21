@@ -1,6 +1,7 @@
 {
   "name": "time-pocket-iphone-preview",
   "version": "0.2.7",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "scripts": {

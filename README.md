@@ -61,6 +61,6 @@ Read the [contribution guide](CONTRIBUTING.md) for branch names, commit conventi
 
 Use synthetic projects in tests and screenshots. Keep real records, JSON backups, credentials, signing material, dependencies and build output out of Git. Exported backups are unencrypted and restoring one replaces local data.
 
-## License status
+## License
 
-This repository does not currently include an open-source license.
+Time Pocket is licensed under the [MIT License](LICENSE).
