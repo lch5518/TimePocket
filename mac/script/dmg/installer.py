@@ -34,11 +34,14 @@ def write_layout(root):
         store["."]["icvl"] = (b"type", b"icnv")
         store["."]["bwsp"] = {
             "WindowBounds": bounds, "ShowStatusBar": False, "ShowToolbar": False,
-            "ShowSidebar": False, "ContainerShowSidebar": False, "SidebarWidth": 0,
+            "ShowSidebar": False, "ContainerShowSidebar": False, "SidebarWidth": 180,
             "ShowTabView": False, "ShowPathbar": False, "PreviewPaneVisibility": False,
         }
         store["."]["icvp"] = {
             "viewOptionsVersion": 1, "backgroundType": 2,
+            # Finder can discard the entire icon-view configuration without
+            # a complete RGB fallback, even when a picture is selected.
+            "backgroundColorRed": 1.0, "backgroundColorGreen": 1.0, "backgroundColorBlue": 1.0,
             "backgroundImageAlias": Alias.for_file(picture).to_bytes(),
             "arrangeBy": "none", "showItemInfo": False, "labelOnBottom": True,
             "iconSize": float(size), "textSize": 13.0, "showIconPreview": False,
@@ -96,6 +99,8 @@ def verify(volume):
         check(view["arrangeBy"] == "none" and view["labelOnBottom"], "automatic sorting or side labels")
         check(view["iconSize"] == size and view["textSize"] == 13, "icon or text size")
         check(view["backgroundType"] == 2, "missing picture")
+        check(all(view.get("backgroundColor" + channel) == 1.0
+                  for channel in ("Red", "Green", "Blue")), "missing Finder fallback color")
         alias = Alias.from_bytes(view["backgroundImageAlias"])
         check(alias.target.posix_path == "/" + background, "background alias")
         check((root / background).stat().st_ino == alias.target.cnid, "wrong background file")
