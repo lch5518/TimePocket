@@ -27,6 +27,11 @@ app="$stage/Time Pocket.app"
 DIST_DIR="$stage" CONFIGURATION=release ./script/build_and_run.sh --package
 [[ "$(lipo -archs "$app/Contents/MacOS/TimePocket")" == arm64 ]] || fail "Expected an arm64 executable."
 install -m 644 ../LICENSE "$app/Contents/Resources/LICENSE"
+# Keep the artwork inside the app so even Finder's Show Hidden Files mode
+# only shows the two drop targets. Add it before signing, never afterwards.
+swift -module-cache-path "$PWD/.cache/clang" script/dmg/artwork.swift "$temp"
+tiffutil -cathidpicheck "$temp/background-1.tiff" "$temp/background-2.tiff" -out "$app/Contents/Resources/Install.tiff"
+ln -s /Applications "$stage/Applications"
 # Clean only the new staging copy, before it is signed.
 xattr -cr "$app"
 if [[ -n "$preview" ]]; then
@@ -38,11 +43,7 @@ else
 fi
 codesign --verify --strict --verbose=2 "$app"
 
-# Render both resolutions. dmgbuild creates the alias on the mounted HFS+
-# volume and writes icon positions without requiring a Finder session.
-swift -module-cache-path "$PWD/.cache/clang" script/dmg/artwork.swift "$temp"
-tiffutil -cathidpicheck "$temp/background-1.tiff" "$temp/background-2.tiff" -out "$temp/background.tiff"
-.cache/dmg-tools/bin/python script/dmg/installer.py build "$image" "$app" "$temp/background.tiff"
+.cache/dmg-tools/bin/python script/dmg/installer.py build "$image" "$stage"
 if [[ -z "$preview" ]]; then
   codesign --sign "$DEVELOPER_ID" --identifier app.timepocket.mac.dmg --timestamp "$image"
   auth=(--keychain-profile "$NOTARY_PROFILE")
