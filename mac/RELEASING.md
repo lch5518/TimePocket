@@ -1,0 +1,64 @@
+# Distributing Time Pocket for Mac
+
+The Mac package contains the native app, its MIT license and a shortcut to Applications. No mobile sources, npm packages or personal records are required. Packaging runs in a fresh directory and leaves an existing local app in place.
+
+## Choose a channel
+
+| Channel | Tag example | Source | Distribution |
+| --- | --- | --- | --- |
+| Private test | `mac-v1.2.0-preview.1` | A commit in `dev` | Ad hoc signature, GitHub prerelease, no Apple notarization |
+| Stable | `mac-v1.2.0` | A commit in `main` | Developer ID signature, Apple's notarization ticket and a regular GitHub Release |
+
+The three version numbers must match `CFBundleShortVersionString` in [Info.plist](Resources/Info.plist). Use a fresh positive preview number for each new test build. An existing release tag stays attached to its original commit.
+
+The preview uses the normal app identifier and local database. Quit other copies before opening it. Back up existing data before testing. See [backup compatibility](README.md#protect-your-records). A preview can be blocked by macOS on another Mac. In that case, build locally from the tagged source or wait for a notarized build.
+
+## Build a local preview
+
+From `mac/` on Apple Silicon with Xcode developer tools, run these commands.
+
+```sh
+swift test
+./script/package_dmg.sh mac-v1.2.0-preview.1
+./script/verify_dmg.sh mac-v1.2.0-preview.1
+```
+
+The first script creates a compressed read-only disk image and a matching `.sha256` file in `mac/dist/`. It checks the bundle, architecture and compressed image. The second script needs a Mac that can mount disk images. It mounts read-only, checks the shortcut, executable, version, resources and signature, then detaches the image.
+
+To check a downloaded pair in the same directory, run `shasum -a 256 -c TimePocket-1.2.0-preview.1-arm64.dmg.sha256`. Open the DMG and drag **Time Pocket** to **Applications**. Launch from Applications and look for the flame in the menu bar.
+
+## Publish a private preview
+
+The [Mac release workflow](../.github/workflows/mac-release.yml) runs on a Mac tag push. Check the version and choose an unused tag. From the repository root, after the workflow and app changes are in `dev`, run the following with the desired preview number.
+
+```sh
+git switch dev
+git pull --ff-only origin dev
+tag=mac-v1.2.0-preview.2
+git tag -a "$tag" -m "Time Pocket for Mac 1.2.0 preview 2"
+git push origin "refs/tags/$tag"
+```
+
+The job checks the channel and commit, runs the Mac tests, builds and verifies the image, then attaches the DMG and checksum to a [GitHub Release](https://github.com/lch5518/TimePocket/releases). Preview jobs only publish while the repository is private and never mark the release as latest. A prerelease label alone does not restrict access. Review preview assets before any future repository visibility change.
+
+## Prepare a stable release
+
+A stable tag requires a **Developer ID Application** certificate and its corresponding private key, plus notary service credentials. Never put secrets in the repository, issues, logs or chat.
+
+For a local signed build, import the identity into your Mac keychain. Use `security find-identity -v -p codesigning` to find the Developer ID Application fingerprint. Store credentials using the interactive prompt in `xcrun notarytool store-credentials TimePocket`. Set `DEVELOPER_ID` to the fingerprint and `NOTARY_PROFILE` to `TimePocket`. Run the two scripts above with the stable tag. The local commands do not publish a release.
+
+For GitHub Actions, configure these Actions secrets for the repository before pushing a stable tag.
+
+| Secret | Value |
+| --- | --- |
+| `MAC_CERTIFICATE_P12_BASE64` | Base64 encoding of a password-protected Developer ID Application PKCS#12 export containing the private key |
+| `MAC_CERTIFICATE_PASSWORD` | Password for that export |
+| `APPLE_ID` | Apple Account used for notarization |
+| `APPLE_TEAM_ID` | Developer team matching the signing identity |
+| `APPLE_APP_SPECIFIC_PASSWORD` | App-specific password for the notary service |
+
+The signing job uses a temporary keychain on a GitHub-hosted runner. It signs the app with the hardened runtime and timestamp, signs the DMG, submits the DMG to Apple and checks for acceptance. It staples and verifies the ticket and assesses the downloaded format before publishing. Missing credentials or failed checks stop the release. There is no fallback to ad hoc signing for stable tags.
+
+After promoting the tested source to `main`, tag that commit with `mac-vX.Y.Z` and push the tag. Check the [workflow run](https://github.com/lch5518/TimePocket/actions/workflows/mac-release.yml), download both assets and test on a second Mac. Point the README download link at the verified release. Keep the repository private unless its owner explicitly changes the distribution plan.
+
+See [Apple's Mac distribution guide](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution) and [GitHub's certificate setup guide](https://docs.github.com/en/actions/how-tos/deploy/deploy-to-third-party-platforms/sign-xcode-applications).

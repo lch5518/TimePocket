@@ -19,6 +19,8 @@ The package command builds and verifies a locally signed app. It does not provid
 - To try sample projects without writing real records, close the regular instance to avoid shortcut conflicts. Run `./script/build_and_run.sh --package` for a debug build, then `open -n "dist/Time Pocket.app" --args --preview-session`.
 - The Finder icon and menu bar share the flame shape. Run `./script/generate_icon.sh` to regenerate the app icon from `script/icon.swift`.
 
+For local DMG packaging, private previews and signed GitHub releases, see the [Mac release guide](RELEASING.md).
+
 ## Start your first session
 
 1. Look for the flame at the top right. The app has no Dock icon. The popover opens on first launch. Click the flame to open it again, then click outside or press Escape to dismiss it.
