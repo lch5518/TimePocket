@@ -8,13 +8,15 @@ struct Pomodoro: Codable, Equatable {
     }
 
     var enabled = false
-    var focusMinutes = 25
-    var shortMinutes = 5
+    var focusMinutes = 50
+    var shortMinutes = 10
     var longMinutes = 15
     var rounds = 4
     var sound = true
     var completed = 0
     var rest: Rest?
+    // Optional so v1.1.2 SQLite records and JSON backups still decode.
+    var defaultsRevision: Int? = 2
 
     var duration: TimeInterval { TimeInterval(focusMinutes) * 60 }
     var roundLabel: String { "\(completed + 1)/\(rounds)" }
@@ -53,6 +55,17 @@ extension Ledger {
         set { pomodoro = newValue }
     }
     var timerInUse: Bool { current != nil || plan.rest != nil }
+
+    /// Upgrade only the original duration pair, and never change an active cycle.
+    mutating func upgradePomodoroDefaults() {
+        guard var old = pomodoro, old.defaultsRevision == nil, !timerInUse else { return }
+        if old.focusMinutes == 25 && old.shortMinutes == 5 {
+            old.focusMinutes = 50
+            old.shortMinutes = 10
+        }
+        old.defaultsRevision = 2
+        pomodoro = old
+    }
 
     var focusEnd: Date? {
         guard plan.enabled, let s = current, s.running, let start = s.spans.last?.start else { return nil }

@@ -37,7 +37,10 @@ final class FocusStore: ObservableObject {
 
     init(_ db: Database) throws {
         self.db = db
-        let state = try db.load()
+        var state = try db.load()
+        let previous = state
+        state.upgradePomodoroDefaults()
+        if state != previous { try db.save(state) }
         ledger = state
         if state.current?.running == true { recovery = state.lastSeen }
     }
@@ -97,6 +100,8 @@ final class FocusStore: ObservableObject {
     /// Never publish new UI state until SQLite has committed. Revert key registrations on failure.
     func commit(_ proposed: Ledger, validate: Bool = true, invalidateUndo: Bool = true,
                 at date: Date = Date(), uptime next: TimeInterval = ProcessInfo.processInfo.systemUptime) throws {
+        var proposed = proposed
+        proposed.upgradePomodoroDefaults()
         if validate { try proposed.validate() }
         let keysChanged = proposed.shortcuts != ledger.shortcuts
         if keysChanged { try updateKeys(proposed.shortcuts) }
