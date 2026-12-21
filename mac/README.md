@@ -54,7 +54,7 @@ swift test
 CONFIGURATION=release ./script/build_and_run.sh --package
 ```
 
-실행 스크립트의 기본 동작은 현재 프로젝트 경로에서 실행 중인 앱을 종료한 뒤 빌드하고 실행하는 것입니다. 실행 없이 번들만 만들려면 `--package`를 사용합니다. `--verify`, `--logs`, `--debug`, `--telemetry`도 제공합니다. 아이콘 원본은 `script/icon.swift`이며 다시 만들 때는 `./script/generate_icon.sh`를 사용합니다.
+실행 스크립트의 기본 동작은 현재 프로젝트 경로에서 실행 중인 앱을 종료한 뒤 빌드하고 실행하는 것입니다. 실행 없이 번들만 만들려면 `--package`를 사용합니다. `--verify`, `--logs`, `--debug`, `--telemetry`도 제공합니다. Finder 앱 아이콘과 메뉴바 아이콘은 같은 불꽃 도형을 사용합니다. `script/icon.swift`에서 앱 아이콘을 렌더링하며 다시 만들 때는 `./script/generate_icon.sh`를 사용합니다.
 
 디버그 빌드는 `open -n "dist/Time Pocket.app" --args --preview-session`으로 메모리에만 저장하는 예시 프로젝트를 시험할 수 있습니다. 실제 앱을 먼저 종료해 단축키 중복을 피하세요.
 

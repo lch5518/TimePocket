@@ -22,7 +22,9 @@ swift build --disable-sandbox --cache-path "$PWD/.cache" -c "$CONFIG" --product 
 BIN="$(swift build --disable-sandbox --cache-path "$PWD/.cache" -c "$CONFIG" --show-bin-path)/TimePocket"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp Resources/Info.plist "$APP/Contents/"
-if [[ -f Resources/AppIcon.icns ]]; then cp Resources/AppIcon.icns "$APP/Contents/Resources/"; fi
+cp Resources/FlameIcon.icns "$APP/Contents/Resources/"
+# Remove the legacy icon from previously generated bundles.
+rm -f "$APP/Contents/Resources/AppIcon.icns"
 install -m755 "$BIN" "$EXE"
 codesign --force --sign - "$APP"
 codesign --verify --strict "$APP"
