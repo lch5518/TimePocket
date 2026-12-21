@@ -26,6 +26,8 @@ app="$stage/Time Pocket.app"
 DIST_DIR="$stage" CONFIGURATION=release ./script/build_and_run.sh --package
 [[ "$(lipo -archs "$app/Contents/MacOS/TimePocket")" == arm64 ]] || fail "Expected an arm64 executable."
 install -m 644 ../LICENSE "$app/Contents/Resources/LICENSE"
+# Clean only the new staging copy, before it is signed.
+xattr -cr "$app"
 ln -s /Applications "$stage/Applications"
 if [[ -n "$preview" ]]; then
   echo "Private preview: ad hoc signature, no Apple notarization."
@@ -36,9 +38,9 @@ else
 fi
 codesign --verify --strict --verbose=2 "$app"
 
-# Create HFS+ without mounting a writable volume, then compress it to UDZO.
-hdiutil makehybrid -hfs -hfs-volume-name "Time Pocket" -o "$temp/source.dmg" "$stage"
-hdiutil convert "$temp/source.dmg" -format UDZO -o "$image"
+# Preserve signed resource metadata. Optical hybrid images add FinderInfo
+# to files such as the app icon, which breaks strict verification on mount.
+hdiutil create -fs HFS+ -format UDZO -volname "Time Pocket" -srcfolder "$stage" "$image"
 if [[ -z "$preview" ]]; then
   codesign --sign "$DEVELOPER_ID" --identifier app.timepocket.mac.dmg --timestamp "$image"
   auth=(--keychain-profile "$NOTARY_PROFILE")

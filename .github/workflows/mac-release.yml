@@ -51,6 +51,7 @@ jobs:
       - name: Sign and notarize stable build
         if: steps.channel.outputs.kind == 'stable'
         env:
+          CI_RUNNER_TYPE: ${{ runner.environment }}
           MAC_CERTIFICATE_P12_BASE64: ${{ secrets.MAC_CERTIFICATE_P12_BASE64 }}
           MAC_CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
           APPLE_ID: ${{ secrets.APPLE_ID }}

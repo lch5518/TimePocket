@@ -2,7 +2,7 @@
 # Only run on an ephemeral GitHub-hosted Mac for a stable release.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]
+[[ "${GITHUB_ACTIONS:-}" == true && "${CI_RUNNER_TYPE:-}" == github-hosted ]]
 [[ "$1" =~ ^mac-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
 : "${MAC_CERTIFICATE_P12_BASE64:?Missing Developer ID Application certificate and key}"
 : "${MAC_CERTIFICATE_PASSWORD:?Missing certificate export password}"
