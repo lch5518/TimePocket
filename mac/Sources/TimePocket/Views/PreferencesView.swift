@@ -125,7 +125,7 @@ struct PreferencesView: View {
                 if !store.parallel { LabeledContent(L10n.undoSwitch,value:L10n.withinTen) }
             }
             Section {
-                LabeledContent("Time Pocket for Mac",value:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "1.2.0")
+                LabeledContent("Time Pocket for Mac",value:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "1.3.0")
                 Button(L10n.quit) { NSApp.terminate(nil) }
             } footer: { Text(L10n.quitHint) }
         }.formStyle(.grouped)
