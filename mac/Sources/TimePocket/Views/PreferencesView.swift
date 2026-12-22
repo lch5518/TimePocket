@@ -7,6 +7,7 @@ struct PreferencesView: View {
     @State private var tab: Int
     @State private var editing: Project?
     @State private var name = ""
+    @State private var pickedColor: ProjectColor?
     @State private var problem: String?
     @State private var imported: Ledger?
     @State private var backupDone = false
@@ -64,7 +65,7 @@ struct PreferencesView: View {
                 attempt {
                     guard !store.ledger.timerInUse else { throw Problem(L10n.finishFirst) }
                     try store.commit(data)
-                    editing = nil; name = ""
+                    editing = nil; name = ""; pickedColor = nil
                 }
             }
         } message: { data in
@@ -173,14 +174,38 @@ struct PreferencesView: View {
         }
     }
 
+    private var colorBinding: Binding<ProjectColor> {
+        Binding(
+            get: {
+                if let editing {
+                    return store.ledger.projectColor(for: editing.id) ?? .orange
+                }
+                return pickedColor ?? ProjectColor.nextAuto(for: store.ledger.visible)
+            },
+            set: { newColor in
+                if let editing {
+                    attempt {
+                        try store.change { $0.setProjectColor(newColor, for: editing.id) }
+                        self.editing = store.ledger.projects.first { $0.id == editing.id }
+                    }
+                } else {
+                    pickedColor = newColor
+                }
+            }
+        )
+    }
+
     private var projects: some View {
         Form {
             Section(editing == nil ? L10n.newProject : L10n.editProject) {
                 HStack {
                     TextField(L10n.name,text:$name).textFieldStyle(.roundedBorder).onSubmit(saveName)
-                    if editing != nil { Button(L10n.cancel) { editing = nil; name = "" } }
+                    if editing != nil { Button(L10n.cancel) { editing = nil; name = ""; pickedColor = nil } }
                     Button(editing == nil ? L10n.add : L10n.save,action:saveName)
                         .pocketAction(prominent: true).disabled(name.isEmpty)
+                }
+                LabeledContent(L10n.projectColor) {
+                    ProjectColorPicker(selection: colorBinding, language: store.language)
                 }
                 if let editing { keyRow(editing.name,editing.id.uuidString) }
             }
@@ -188,11 +213,15 @@ struct PreferencesView: View {
                 if store.ledger.visible.isEmpty { Text(L10n.projectHint).foregroundStyle(.secondary) }
                 ForEach(store.ledger.visible) { p in
                     HStack(spacing:10) {
+                        Circle()
+                            .fill(store.ledger.tintColor(for: p.id))
+                            .frame(width: 9, height: 9)
+                            .accessibilityHidden(true)
                         Text(p.name).lineLimit(1).help(p.name)
                         Spacer()
                         Button { move(p, -1) } label: { Image(systemName:"chevron.up") }.disabled(p.id == store.ledger.visible.first?.id).accessibilityLabel(L10n.up).help(L10n.up)
                         Button { move(p, 1) } label: { Image(systemName:"chevron.down") }.disabled(p.id == store.ledger.visible.last?.id).accessibilityLabel(L10n.down).help(L10n.down)
-                        Button(L10n.edit) { editing = p; name = p.name }
+                        Button(L10n.edit) { editing = p; name = p.name; pickedColor = nil }
                         Button(L10n.archive) { archive(p) }.disabled(store.ledger.timer(for: p.id) != nil)
                     }.buttonStyle(.borderless)
                 }
@@ -200,7 +229,15 @@ struct PreferencesView: View {
             if store.ledger.projects.contains(where:\.archived) {
                 Section(L10n.archived) {
                     ForEach(store.ledger.projects.filter(\.archived)) { p in
-                        LabeledContent(p.name) { Button(L10n.restore) { archive(p) } }
+                        HStack(spacing: 10) {
+                            Circle()
+                                .fill(store.ledger.tintColor(for: p.id))
+                                .frame(width: 9, height: 9)
+                                .accessibilityHidden(true)
+                            Text(p.name).lineLimit(1)
+                            Spacer()
+                            Button(L10n.restore) { archive(p) }
+                        }
                     }
                 }
             }
@@ -208,15 +245,16 @@ struct PreferencesView: View {
     }
 
     private func saveName() {
+        let color = editing == nil ? (pickedColor ?? ProjectColor.nextAuto(for: store.ledger.visible)) : nil
         attempt {
-            try store.change { _ = try $0.saveProject(name,id:editing?.id) }
-            editing = nil; name = ""
+            try store.change { _ = try $0.saveProject(name, id: editing?.id, color: color) }
+            editing = nil; name = ""; pickedColor = nil
         }
     }
     private func archive(_ p: Project) {
         attempt {
             try store.change { try $0.archive(p.id) }
-            if editing?.id == p.id { editing = nil; name = "" }
+            if editing?.id == p.id { editing = nil; name = ""; pickedColor = nil }
         }
     }
     private func move(_ p: Project, _ delta: Int) {

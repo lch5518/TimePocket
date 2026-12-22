@@ -44,8 +44,9 @@ struct ParallelTimersView: View {
         let toggleTitle = timer.running ? L10n.pause : resume
         let finishTitle = resting ? L10n.endCycle : L10n.finish
         let symbol = resting ? "cup.and.saucer.fill" : (timer.running ? "flame.fill" : "pause.fill")
+        let tint = store.ledger.tintColor(for: timer.project)
         return HStack(spacing: 7) {
-            Image(systemName: symbol).foregroundStyle(timer.running ? Color.orange : Color.secondary)
+            Image(systemName: symbol).foregroundStyle(timer.running ? tint : Color.secondary)
                 .frame(width: 16).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 4) {

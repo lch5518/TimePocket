@@ -23,6 +23,10 @@ struct HistoryView: View {
         if case .project(let id) = scope { return store.ledger.name(id) }
         return language.choose("All projects", "전체 프로젝트")
     }
+    private var accentColor: Color {
+        if case .project(let id) = scope { return store.ledger.tintColor(for: id) }
+        return .orange
+    }
 
     var body: some View {
         let history = FocusHistory(sessions: store.ledger.sessions, scope: scope, period: period,
@@ -37,7 +41,8 @@ struct HistoryView: View {
                     review(history.rows)
                 } else {
                     HistoryDashboard(data: history, language: language, period: period, scope: $scope,
-                                     ledger: store.ledger, time: store.time, canEdit: store.recovery == nil, selectDay: selectDay,
+                                     ledger: store.ledger, time: store.time, canEdit: store.recovery == nil,
+                                     accentColor: accentColor, selectDay: selectDay,
                                      review: { reviewing = true }, edit: { edit = $0 })
                 }
                 if let active = store.ledger.current, store.recovery == nil {
@@ -115,8 +120,16 @@ struct HistoryView: View {
     private func projectRow(_ id: UUID?, _ totals: Totals) -> some View {
         let title = store.ledger.name(id)
         return HStack(spacing: 6) {
-            Image(systemName: id == nil ? "tray" : "folder")
-                .foregroundStyle(.secondary).accessibilityHidden(true)
+            if id == nil {
+                Image(systemName: "tray")
+                    .foregroundStyle(.secondary).accessibilityHidden(true)
+            } else {
+                Circle()
+                    .fill(store.ledger.tintColor(for: id))
+                    .frame(width: 8, height: 8)
+                    .frame(width: 14)
+                    .accessibilityHidden(true)
+            }
             Text(title).lineLimit(1)
             Spacer(minLength: 0)
             if let seconds = totals.byProject[id] {
@@ -174,7 +187,7 @@ struct HistoryView: View {
     private func liveControls(_ session: Session) -> some View {
         HStack(spacing: 12) {
             Image(systemName: session.running ? "flame.fill" : "pause.fill")
-                .foregroundStyle(session.running ? Color.orange : Color.secondary)
+                .foregroundStyle(session.running ? store.ledger.tintColor(for: session.project) : Color.secondary)
             if store.ledger.timers.count > 1 {
                 Button { store.reveal() } label: {
                     Label(L10n.timers + " (\(store.ledger.timers.count))", systemImage: "list.bullet")

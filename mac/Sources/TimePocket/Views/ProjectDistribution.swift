@@ -15,12 +15,11 @@ struct ProjectDistribution: View {
     }
 
     private var shares: [Share] {
-        let palette: [Color] = [.orange, .orange.opacity(0.55), .secondary, .secondary.opacity(0.6)]
-        return totals.byProject.sorted { a, b in
+        totals.byProject.sorted { a, b in
             if a.value != b.value { return a.value > b.value }
             return ledger.name(a.key) < ledger.name(b.key)
-        }.enumerated().map { index, pair in
-            Share(id: pair.key, name: ledger.name(pair.key), seconds: pair.value, color: palette[index % palette.count])
+        }.map { pair in
+            Share(id: pair.key, name: ledger.name(pair.key), seconds: pair.value, color: ledger.tintColor(for: pair.key))
         }
     }
 
