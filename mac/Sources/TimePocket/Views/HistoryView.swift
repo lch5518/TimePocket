@@ -9,6 +9,8 @@ struct HistoryView: View {
     @State private var expanded = Set<UUID>()
     @State private var edit: Session?
     @State private var delete: Session?
+    @State private var adjusting = false
+    @State private var deleteAdjustment: TimeAdjustment?
     @State private var error: String?
 
     init(store: FocusStore, edit: UUID?) {
@@ -28,8 +30,18 @@ struct HistoryView: View {
         return .orange
     }
 
+    private var selectedProject: UUID? {
+        if case .project(let id) = scope { return id }
+        return store.ledger.visible.first?.id
+    }
+    private var initialAdjustmentDate: Date {
+        if period != .all && anchor <= store.now { return anchor }
+        return store.now
+    }
+
     var body: some View {
-        let history = FocusHistory(sessions: store.ledger.sessions, scope: scope, period: period,
+        let history = FocusHistory(sessions: store.ledger.sessions, adjustments: store.ledger.adjustments,
+                                   scope: scope, period: period,
                                    anchor: anchor, now: store.now, focusTime: store.time)
         NavigationSplitView {
             sidebar(history.allProjects)
@@ -38,7 +50,7 @@ struct HistoryView: View {
             VStack(spacing: 0) {
                 header
                 if reviewing {
-                    review(history.rows)
+                    review(history.rows, adjustments: history.adjustmentRows)
                 } else {
                     HistoryDashboard(data: history, language: language, period: period, scope: $scope,
                                      ledger: store.ledger, time: store.time, canEdit: store.recovery == nil,
@@ -72,6 +84,11 @@ struct HistoryView: View {
         .sheet(item:$edit) { session in
             SessionEditor(store:store,original:session,save:{ edit = nil })
         }
+        .sheet(isPresented: $adjusting) {
+            TimeAdjustmentSheet(store: store, initialProject: selectedProject, initialDate: initialAdjustmentDate) {
+                adjusting = false
+            }
+        }
         .alert(L10n.deleteConfirm,isPresented:Binding(get:{delete != nil},set:{if !$0 { delete=nil }}),presenting:delete) { session in
             Button(L10n.cancel,role:.cancel) {}
             Button(L10n.delete,role:.destructive) {
@@ -80,6 +97,17 @@ struct HistoryView: View {
             }
         } message: { session in
             Text(store.ledger.name(session.project) + " · " + Clock.full(session.seconds(at:store.time)) + "\n" + L10n.deleteDetail)
+        }
+        .alert(L10n.deleteAdjustmentConfirm,
+               isPresented: Binding(get: { deleteAdjustment != nil }, set: { if !$0 { deleteAdjustment = nil } }),
+               presenting: deleteAdjustment) { item in
+            Button(L10n.cancel, role: .cancel) {}
+            Button(L10n.delete, role: .destructive) {
+                do { try store.deleteAdjustment(item.id) }
+                catch { self.error = error.localizedDescription }
+            }
+        } message: { item in
+            Text(store.ledger.name(item.project) + " · " + L10n.signedDuration(item.seconds, language: language) + "\n" + L10n.deleteAdjustmentDetail)
         }
         .alert(L10n.saveFailed,isPresented:Binding(get:{error != nil},set:{if !$0 {error=nil}})) {
             Button(L10n.ok) {}
@@ -144,8 +172,8 @@ struct HistoryView: View {
             tab(language.choose("Summary", "요약"), review: false)
             tab(language.choose("Review", "회고"), review: true)
             Spacer(minLength: 0)
-            if period != .all {
-                HStack(spacing: 8) {
+            HStack(spacing: 8) {
+                if period != .all {
                     HStack(spacing: 2) {
                         Button { shift(-1) } label: {
                             Label(L10n.previous, systemImage: "chevron.left").frame(width: 26, height: 30)
@@ -156,8 +184,12 @@ struct HistoryView: View {
                         }.help(L10n.next).disabled(interval.end > store.now)
                     }.labelStyle(.iconOnly).pocketNavigation()
                     Button(L10n.today) { date = nil }.pocketAction().disabled(date == nil)
-                }.pocketActionGroup()
-            }
+                }
+                Button { adjusting = true } label: {
+                    Label(L10n.adjustTime, systemImage: "clock.badge.plus")
+                }.pocketAction().disabled(store.recovery != nil)
+                    .help(L10n.adjustTime).accessibilityIdentifier("history.adjustTime")
+            }.pocketActionGroup()
         }.frame(maxWidth: 1360).padding(.horizontal, 22).padding(.top, 6).padding(.bottom, 14)
     }
 
@@ -208,22 +240,59 @@ struct HistoryView: View {
         .padding(.horizontal, 20).padding(.bottom, 10)
     }
 
-    @ViewBuilder private func review(_ rows: [Session]) -> some View {
-        if rows.isEmpty {
+    @ViewBuilder private func review(_ rows: [Session], adjustments: [TimeAdjustment]) -> some View {
+        if rows.isEmpty && adjustments.isEmpty {
             ContentUnavailableView { Label(L10n.noRecords, systemImage: "clock") }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             List {
-                Section {
-                    ForEach(rows) { record in entry(record).padding(.vertical, 6) }
-                } header: {
-                    HStack {
-                        Text(selectionName).font(.headline).lineLimit(1)
-                        Spacer()
-                        Text(language.sessions(rows.count)).foregroundStyle(.secondary).fixedSize()
-                    }.padding(.vertical, 6)
+                if !rows.isEmpty {
+                    Section {
+                        ForEach(rows) { record in entry(record).padding(.vertical, 6) }
+                    } header: {
+                        HStack {
+                            Text(selectionName).font(.headline).lineLimit(1)
+                            Spacer()
+                            Text(language.sessions(rows.count)).foregroundStyle(.secondary).fixedSize()
+                        }.padding(.vertical, 6)
+                    }
+                }
+                if !adjustments.isEmpty {
+                    Section {
+                        ForEach(adjustments) { item in adjustmentEntry(item).padding(.vertical, 6) }
+                    } header: {
+                        HStack {
+                            Text(L10n.manualAdjustments).font(.headline).lineLimit(1)
+                            Spacer()
+                            Text(L10n.adjustmentCount(adjustments.count)).foregroundStyle(.secondary).fixedSize()
+                        }.padding(.vertical, 6)
+                    }
                 }
             }.listStyle(.inset)
+        }
+    }
+
+    private func adjustmentEntry(_ item: TimeAdjustment) -> some View {
+        HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(store.ledger.name(item.project)).lineLimit(1).fontWeight(.medium)
+                Text(item.date.formatted(.dateTime.year().month().day().locale(language.locale)))
+                    .font(.caption).foregroundStyle(.secondary)
+                if !item.note.isEmpty {
+                    Text(item.note).font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+                }
+            }
+            Spacer(minLength: 8)
+            Text(L10n.signedDuration(item.seconds, language: language))
+                .fontWeight(.medium)
+                .foregroundStyle(item.seconds > 0 ? Color.orange : Color.secondary)
+                .monospacedDigit()
+                .fixedSize()
+            Button(L10n.delete, role: .destructive) {
+                deleteAdjustment = item
+            }
+            .buttonStyle(.bordered)
+            .disabled(store.recovery != nil)
         }
     }
 

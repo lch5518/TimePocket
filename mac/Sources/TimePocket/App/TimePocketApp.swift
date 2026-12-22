@@ -79,12 +79,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             self.buildMenu()
             self.windows["settings"]?.title = L10n.settings
             self.windows["history"]?.title = L10n.historyWindow
+            self.windows["adjust"]?.title = L10n.adjustTime
             self.render()
         }
         store.hide = { [weak self] in self?.closePanel() }
         store.reveal = { [weak self] in self?.showPanel() }
         store.settings = { [weak self] id in self?.settings(project:id) }
         store.records = { [weak self] id in self?.records(edit:id) }
+        store.adjust = { [weak self] id in self?.presentAdjustment(project: id) }
         store.updateKeys = { [weak self] value in try self?.keys.apply(value) }
         keys.run = { [weak self] value in self?.hotKey(value) }
         do { try keys.apply(store.ledger.shortcuts) }
@@ -285,6 +287,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private func records(edit:UUID?) {
         present("history",title:L10n.historyWindow,size:NSSize(width:1130,height:740),refresh:edit != nil,
                 content:HistoryView(store:store,edit:edit))
+    }
+    private func presentAdjustment(project: UUID?) {
+        closePanel(restore: false)
+        NSApp.activate(ignoringOtherApps: true)
+        let size = NSSize(width: 450, height: 450)
+        let window = windows["adjust"] ?? NSWindow(
+            contentRect: NSRect(origin: .zero, size: size),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = L10n.adjustTime
+        window.isReleasedWhenClosed = false
+        let sheet = TimeAdjustmentSheet(store: store, initialProject: project, initialDate: nil) { [weak window] in
+            window?.close()
+        }
+        window.contentViewController = NSHostingController(rootView: LanguageRoot(store: store, content: sheet))
+        window.setContentSize(size)
+        if windows["adjust"] == nil {
+            window.center()
+        }
+        windows["adjust"] = window
+        window.makeKeyAndOrderFront(nil)
     }
     private func present<Content:View>(_ key: String, title: String, size: NSSize, refresh: Bool, content: Content) {
         closePanel(restore:false)

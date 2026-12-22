@@ -53,16 +53,25 @@ struct Totals {
     private(set) var byProject: [UUID?: TimeInterval] = [:]
     private(set) var count: Int = 0
 
-    init(_ sessions: [Session], now: Date, range: DateInterval) {
+    init(_ sessions: [Session], now: Date, range: DateInterval, adjustments: [TimeAdjustment] = []) {
+        var sessionProjectSeconds: TimeInterval = 0
         for session in sessions {
             let n = session.seconds(at: now, in: range)
             guard n > 0 else { continue }
-            projectSeconds += n
+            sessionProjectSeconds += n
             byProject[session.project, default: 0] += n
             count += 1
         }
-        seconds = byProject.count < 2 ? projectSeconds :
+        let coverageSeconds = byProject.count < 2 ? sessionProjectSeconds :
             Self.coverage(sessions, now: now, range: range).reduce(0) { $0 + $1.duration }
+        var adjustmentNet: TimeInterval = 0
+        for adjustment in adjustments where adjustment.date >= range.start && adjustment.date < range.end {
+            byProject[adjustment.project, default: 0] += adjustment.seconds
+            adjustmentNet += adjustment.seconds
+        }
+        byProject = byProject.filter { $0.value > 0 }
+        projectSeconds = byProject.values.reduce(0, +)
+        seconds = min(projectSeconds, max(0, coverageSeconds + adjustmentNet))
     }
 
     /// Clip first, then merge across projects. Paused gaps stay uncovered.

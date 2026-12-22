@@ -172,6 +172,8 @@ struct PocketView: View {
                         .exclusively(before:TapGesture().onEnded { store.perform { try store.select(p.id) } }))
                     .contextMenu {
                         Button(L10n.editNameColorKey, systemImage: "pencil") { store.settings(p.id) }
+                        Button(L10n.adjustTimeMenu, systemImage: "clock.badge.plus") { store.adjust(p.id) }
+                            .disabled(store.recovery != nil)
                         Button(L10n.moveUp, systemImage: "arrow.up") { move(p,-1) }.disabled(items.first?.id == p.id)
                         Button(L10n.moveDown, systemImage: "arrow.down") { move(p,1) }.disabled(items.last?.id == p.id)
                         Divider()

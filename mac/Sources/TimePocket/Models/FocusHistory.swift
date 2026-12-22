@@ -26,6 +26,7 @@ struct FocusHistory {
     static let trendDays = 28
     let range: DateInterval
     let rows: [Session]
+    let adjustmentRows: [TimeAdjustment]
     let totals: Totals
     let allProjects: Totals
     let previous: TimeInterval?
@@ -36,11 +37,12 @@ struct FocusHistory {
         totals.count == 0 ? 0 : totals.projectSeconds / Double(totals.count)
     }
 
-    init(sessions: [Session], scope: HistoryScope, period: Period, anchor: Date,
+    init(sessions: [Session], adjustments: [TimeAdjustment] = [], scope: HistoryScope, period: Period, anchor: Date,
          now: Date, focusTime: Date, calendar: Calendar = .current) {
         let interval = period.range(anchor, calendar: calendar)
         range = interval
         let selected = sessions.filter { scope.includes($0.project) }
+        let selectedAdjustments = adjustments.filter { scope.includes($0.project) }
         let relevant = selected.filter { session in
             session.spans.contains { span in
                 let end = span.end ?? focusTime
@@ -49,15 +51,20 @@ struct FocusHistory {
             }
         }
         rows = relevant.sorted { $0.spans[0].start > $1.spans[0].start }
-        let summary = Totals(relevant, now: focusTime, range: interval)
+        let relevantAdjustments = selectedAdjustments.filter { $0.date >= interval.start && $0.date < interval.end }
+        adjustmentRows = relevantAdjustments.sorted {
+            if $0.date != $1.date { return $0.date > $1.date }
+            return $0.createdAt > $1.createdAt
+        }
+        let summary = Totals(relevant, now: focusTime, range: interval, adjustments: relevantAdjustments)
         totals = summary
-        allProjects = scope == .all ? summary : Totals(sessions, now: focusTime, range: interval)
-        lifetime = Totals(selected, now: focusTime, range: Period.all.range(now)).seconds
+        allProjects = scope == .all ? summary : Totals(sessions, now: focusTime, range: interval, adjustments: adjustments)
+        lifetime = Totals(selected, now: focusTime, range: Period.all.range(now), adjustments: selectedAdjustments).seconds
         if period == .all {
             previous = nil
         } else {
             let prior = period.range(interval.start.addingTimeInterval(-1), calendar: calendar)
-            previous = Totals(selected, now: focusTime, range: prior).seconds
+            previous = Totals(selected, now: focusTime, range: prior, adjustments: selectedAdjustments).seconds
         }
 
         let monday = Period.week.range(now, calendar: calendar).start
@@ -82,8 +89,13 @@ struct FocusHistory {
                 left = right
             }
         }
+        let chartEnd = calendar.dateInterval(of: .day, for: now)!.end
+        for adjustment in selectedAdjustments where adjustment.date >= start && adjustment.date < chartEnd {
+            let dayStart = calendar.startOfDay(for: adjustment.date)
+            bins[dayStart, default: 0] += adjustment.seconds
+        }
         for index in dates.indices {
-            dates[index].seconds = bins[dates[index].date] ?? 0
+            dates[index].seconds = max(0, bins[dates[index].date] ?? 0)
         }
         days = dates
     }

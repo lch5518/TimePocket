@@ -79,7 +79,9 @@ struct Ledger: Codable, Equatable {
     var pomodoro: Pomodoro?
     var showName = false
     var shortcuts: [String: Shortcut] = [:]
+    var timeAdjustments: [TimeAdjustment]?
 
+    var adjustments: [TimeAdjustment] { timeAdjustments ?? [] }
     var visible: [Project] { projects.filter { !$0.archived } }
     var sessions: [Session] { history + activeSessions }
     func name(_ id: UUID?) -> String { projects.first { $0.id == id }?.name ?? L10n.unassigned }
@@ -91,7 +93,11 @@ struct Ledger: Codable, Equatable {
     }
     func tintColor(for id: UUID?) -> Color { projectColor(for: id)?.color ?? .secondary }
     func total(at date: Date, in range: DateInterval) -> TimeInterval {
-        Totals(sessions, now: date, range: range).seconds
+        Totals(sessions, now: date, range: range, adjustments: adjustments).seconds
+    }
+    func projectDayTotal(_ project: UUID?, on date: Date, at now: Date, calendar: Calendar = .current) -> TimeInterval {
+        let range = Period.day.range(date, calendar: calendar)
+        return Totals(sessions, now: now, range: range, adjustments: adjustments).byProject[project] ?? 0
     }
 
     @discardableResult
@@ -194,6 +200,36 @@ struct Ledger: Codable, Equatable {
         lastSeen = nil
     }
 
+    mutating func addAdjustment(_ adjustment: TimeAdjustment, now: Date = Date(), calendar: Calendar = .current) throws {
+        guard adjustment.project == nil || projects.contains(where: { $0.id == adjustment.project }) else {
+            throw Problem(L10n.missingProject)
+        }
+        guard !adjustments.contains(where: { $0.id == adjustment.id }) else {
+            throw Problem(L10n.invalidFile)
+        }
+        guard adjustment.seconds.isFinite, adjustment.seconds != 0, abs(adjustment.seconds) <= TimeAdjustment.maxDuration else {
+            throw Problem(L10n.invalidAdjustmentDuration)
+        }
+        guard adjustment.date >= Date(timeIntervalSince1970: 0), adjustment.date <= now else {
+            throw Problem(L10n.invalidAdjustmentDate)
+        }
+        if adjustment.seconds < 0 {
+            let currentTotal = projectDayTotal(adjustment.project, on: adjustment.date, at: now, calendar: calendar)
+            guard currentTotal + adjustment.seconds >= 0 else {
+                throw Problem(L10n.subtractExceedsTotal)
+            }
+        }
+        var items = adjustments
+        items.append(adjustment)
+        timeAdjustments = items
+    }
+
+    mutating func deleteAdjustment(_ id: UUID) {
+        guard var items = timeAdjustments else { return }
+        items.removeAll { $0.id == id }
+        timeAdjustments = items.isEmpty ? nil : items
+    }
+
     func validate(backup: Bool = false, now: Date = Date()) throws {
         guard (1...2).contains(version), !backup || !timerInUse else { throw Problem(L10n.invalidBackup) }
         try pomodoro?.validate(in: self)
@@ -255,6 +291,9 @@ struct Ledger: Codable, Equatable {
                 throw Problem(L10n.overlap(name(prior.1), name(project), span.start))
             }
             latest[key] = (span, project)
+        }
+        if let timeAdjustments {
+            try TimeAdjustment.validate(timeAdjustments, projectIDs: pids, backup: backup, now: now)
         }
     }
 }
