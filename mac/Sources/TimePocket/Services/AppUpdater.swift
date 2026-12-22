@@ -576,8 +576,8 @@ final class AppUpdater: ObservableObject {
     }
 
     nonisolated static func readBundleVersion(_ bundle: Bundle = .main) -> AppVersion {
-        let raw = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.3.0"
-        return AppVersion(parsing: raw) ?? AppVersion(1, 3, 0)
+        let raw = bundle.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.4.0"
+        return AppVersion(parsing: raw) ?? AppVersion(1, 4, 0)
     }
 
     func checkIfDue() {

@@ -1,14 +1,14 @@
-# Time Pocket for Mac 1.3.0
+# Time Pocket for Mac 1.4.0
 
 Time Pocket runs in the menu bar on Apple Silicon Macs with macOS 14 or later. It works offline without an account and stores its data separately from the mobile app.
 
 ## Install Time Pocket
 
-[Download 1.3.0 (DMG)](https://github.com/lch5518/TimePocket/releases/download/mac-v1.3.0/TimePocket-1.3.0-arm64.dmg) · [Installation guide](../README.md#install-on-mac) · [SHA-256 checksum](https://github.com/lch5518/TimePocket/releases/download/mac-v1.3.0/TimePocket-1.3.0-arm64.dmg.sha256)
+[Download 1.4.0 (DMG)](https://github.com/lch5518/TimePocket/releases/download/mac-v1.4.0/TimePocket-1.4.0-arm64.dmg) · [Installation guide](../README.md#install-on-mac) · [SHA-256 checksum](https://github.com/lch5518/TimePocket/releases/download/mac-v1.4.0/TimePocket-1.4.0-arm64.dmg.sha256)
 
 This release is signed with Developer ID and notarized by Apple. If you already use Time Pocket, [back up your records](#protect-your-records) before replacing the app.
 
-To verify the download, save the DMG and checksum in the same folder. In that folder, run `shasum -a 256 -c TimePocket-1.3.0-arm64.dmg.sha256` and check that the result says `OK`.
+To verify the download, save the DMG and checksum in the same folder. In that folder, run `shasum -a 256 -c TimePocket-1.4.0-arm64.dmg.sha256` and check that the result says `OK`.
 
 ### From the app to Applications
 
