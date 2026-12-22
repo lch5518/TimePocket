@@ -24,7 +24,7 @@ struct FocusControls: View {
                 if plan.enabled {
                     ProgressView(value: min(store.elapsed / plan.duration, 1))
                         .progressViewStyle(.linear).controlSize(.small)
-                        .tint(session.running ? Color.orange : Color.secondary)
+                        .tint(session.running ? store.ledger.tintColor(for: session.project) : Color.secondary)
                         .accessibilityLabel(L10n.focus)
                         .padding(.top, 4)
                 }
@@ -78,7 +78,7 @@ struct FocusControls: View {
         HStack(spacing: 6) {
             Image(systemName: session.running ? "circle.fill" : "pause.fill")
                 .font(.system(size: 8))
-                .foregroundStyle(session.running ? Color.orange : Color.secondary)
+                .foregroundStyle(session.running ? store.ledger.tintColor(for: session.project) : Color.secondary)
                 .accessibilityHidden(true)
             Text(store.ledger.name(session.project)).lineLimit(1).fontWeight(.semibold)
             Text(session.pause?.label ?? (plan.enabled ? L10n.focus : L10n.running))

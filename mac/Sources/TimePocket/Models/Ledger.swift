@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 struct Problem: LocalizedError {
     let message: String
@@ -10,6 +11,7 @@ struct Project: Codable, Identifiable, Equatable {
     var id = UUID()
     var name: String
     var archived = false
+    var color: ProjectColor?
 }
 
 struct Span: Codable, Equatable, Identifiable {
@@ -81,12 +83,19 @@ struct Ledger: Codable, Equatable {
     var visible: [Project] { projects.filter { !$0.archived } }
     var sessions: [Session] { history + activeSessions }
     func name(_ id: UUID?) -> String { projects.first { $0.id == id }?.name ?? L10n.unassigned }
+    func projectColor(for id: UUID?) -> ProjectColor? {
+        guard let id, let index = projects.firstIndex(where: { $0.id == id }) else { return nil }
+        if let color = projects[index].color { return color }
+        let palette = ProjectColor.allCases
+        return palette[index % palette.count]
+    }
+    func tintColor(for id: UUID?) -> Color { projectColor(for: id)?.color ?? .secondary }
     func total(at date: Date, in range: DateInterval) -> TimeInterval {
         Totals(sessions, now: date, range: range).seconds
     }
 
     @discardableResult
-    mutating func saveProject(_ name: String, id: UUID? = nil) throws -> UUID {
+    mutating func saveProject(_ name: String, id: UUID? = nil, color: ProjectColor? = nil) throws -> UUID {
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines).precomposedStringWithCanonicalMapping
         guard (1...80).contains(clean.count), clean != Self.legacyUnassignedName,
               clean.rangeOfCharacter(from: .controlCharacters) == nil else {
@@ -98,11 +107,17 @@ struct Ledger: Codable, Equatable {
         if let id {
             guard let i = projects.firstIndex(where: { $0.id == id }) else { throw Problem(L10n.missingProject) }
             projects[i].name = clean
+            if let color { projects[i].color = color }
             return id
         }
-        let p = Project(name: clean)
+        let p = Project(name: clean, color: color ?? ProjectColor.nextAuto(for: visible))
         projects.append(p)
         return p.id
+    }
+
+    mutating func setProjectColor(_ color: ProjectColor, for id: UUID) {
+        guard let i = projects.firstIndex(where: { $0.id == id }) else { return }
+        projects[i].color = color
     }
 
     mutating func archive(_ id: UUID) throws {

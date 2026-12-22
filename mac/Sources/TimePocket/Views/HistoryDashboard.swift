@@ -8,6 +8,7 @@ struct HistoryDashboard: View {
     let ledger: Ledger
     let time: Date
     let canEdit: Bool
+    var accentColor: Color = .orange
     let selectDay: (Date) -> Void
     let review: () -> Void
     let edit: (Session) -> Void
@@ -50,7 +51,7 @@ struct HistoryDashboard: View {
     private var overview: some View {
         VStack(spacing: 0) {
             HStack(spacing: 7) {
-                Image(systemName: "flame.fill").foregroundStyle(.orange)
+                Image(systemName: "flame.fill").foregroundStyle(accentColor)
                 Text(projectName).lineLimit(1).help(projectName)
                 Spacer(minLength: 0)
             }.font(.headline)
@@ -98,7 +99,7 @@ struct HistoryDashboard: View {
         return HStack(spacing: 6) {
             if language == .korean { Text(label) }
             Text(delta).fontWeight(.semibold)
-                .foregroundStyle(difference > 0 ? Color.orange : Color.secondary)
+                .foregroundStyle(difference > 0 ? accentColor : Color.secondary)
             if language == .english { Text(label) }
         }.foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.78)
             .help(label + " · " + Clock.full(previous))
@@ -107,10 +108,10 @@ struct HistoryDashboard: View {
     private var charts: some View {
         VStack(spacing: 12) {
             ActivityCalendar(days: data.days, language: language,
-                             selected: period == .day ? data.range.start : nil, select: selectDay)
+                             selected: period == .day ? data.range.start : nil, tint: accentColor, select: selectDay)
                 .historyCard(padding: 14)
             FocusTrend(days: Array(data.days.suffix(FocusHistory.trendDays)), language: language,
-                       range: data.range, select: selectDay)
+                       range: data.range, tint: accentColor, select: selectDay)
                 .historyCard(padding: 14)
         }
     }
@@ -160,7 +161,7 @@ struct HistoryDashboard: View {
         } label: {
             HStack(spacing: 10) {
                 Image(systemName: active ? (row.running ? "waveform" : "pause.fill") : "clock")
-                    .foregroundStyle(active ? Color.orange : Color.secondary).frame(width: 16)
+                    .foregroundStyle(active && row.running ? ledger.tintColor(for: row.project) : Color.secondary).frame(width: 16)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(ledger.name(row.project)).lineLimit(1).fontWeight(.medium)
                     Text(date).lineLimit(1).font(.caption).foregroundStyle(.secondary)

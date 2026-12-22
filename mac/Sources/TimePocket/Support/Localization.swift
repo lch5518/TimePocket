@@ -254,4 +254,8 @@ extension L10n {
     static func length(_ n: Int) -> String { AppLanguage.current.choose("\(n) min", "\(n)분") }
     static var minuteUnit: String { AppLanguage.current.choose("min", "분") }
     static var roundUnit: String { AppLanguage.current.choose("rounds", "회") }
+
+    // Project colors
+    static var projectColor: String { AppLanguage.current.choose("Color", "색상") }
+    static var editNameColorKey: String { AppLanguage.current.choose("Edit Name, Color and Shortcut…", "이름, 색상 및 단축키 변경…") }
 }

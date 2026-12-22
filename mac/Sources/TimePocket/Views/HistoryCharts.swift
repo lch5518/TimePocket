@@ -11,6 +11,7 @@ struct ActivityCalendar: View {
     let days: [FocusDay]
     let language: AppLanguage
     let selected: Date?
+    var tint: Color = .orange
     let select: (Date) -> Void
     @State private var hovered: Date?
 
@@ -74,7 +75,7 @@ struct ActivityCalendar: View {
     }
 
     private func tone(_ level: Int) -> Color {
-        level == 0 ? Color.primary.opacity(0.085) : Color.orange.opacity(0.1 + Double(level) * 0.225)
+        level == 0 ? Color.primary.opacity(0.085) : tint.opacity(0.1 + Double(level) * 0.225)
     }
 
     private func cell(_ day: FocusDay, peak: TimeInterval) -> some View {
@@ -99,6 +100,7 @@ struct FocusTrend: View {
     let days: [FocusDay]
     let language: AppLanguage
     let range: DateInterval
+    var tint: Color = .orange
     let select: (Date) -> Void
     @State private var hovered: Date?
 
@@ -160,7 +162,7 @@ struct FocusTrend: View {
         let over = day.date == hovered
         return Button { select(day.date) } label: {
             RoundedRectangle(cornerRadius: 3, style: .continuous)
-                .fill(Color.orange.opacity(over || selected ? 1 : 0.48))
+                .fill(tint.opacity(over || selected ? 1 : 0.48))
                 .frame(height: day.seconds > 0 ? max(2, height) : 0)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 .background(Color.primary.opacity(over ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 3))

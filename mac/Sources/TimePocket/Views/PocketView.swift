@@ -139,7 +139,7 @@ struct PocketView: View {
             ScrollView {
                 VStack(spacing:0) {
                 ForEach(Array(items.enumerated()),id:\.element.id) { index,p in
-                    ProjectRow(p:p, timer:store.ledger.timer(for: p.id), seconds:totals.byProject[p.id] ?? 0,
+                    ProjectRow(p:p, tint:store.ledger.tintColor(for: p.id), timer:store.ledger.timer(for: p.id), seconds:totals.byProject[p.id] ?? 0,
                                selected:keyboard && selected == p.id) {
                         store.perform { try store.select(p.id) }
                     }
@@ -171,7 +171,7 @@ struct PocketView: View {
                         }
                         .exclusively(before:TapGesture().onEnded { store.perform { try store.select(p.id) } }))
                     .contextMenu {
-                        Button(L10n.editNameKey, systemImage: "pencil") { store.settings(p.id) }
+                        Button(L10n.editNameColorKey, systemImage: "pencil") { store.settings(p.id) }
                         Button(L10n.moveUp, systemImage: "arrow.up") { move(p,-1) }.disabled(items.first?.id == p.id)
                         Button(L10n.moveDown, systemImage: "arrow.down") { move(p,1) }.disabled(items.last?.id == p.id)
                         Divider()
@@ -207,6 +207,7 @@ struct PocketView: View {
 private struct ProjectRow: View {
     @Environment(\.locale) private var locale
     let p: Project
+    let tint: Color
     let timer: ProjectTimer?
     let seconds: TimeInterval
     let selected: Bool
@@ -220,14 +221,14 @@ private struct ProjectRow: View {
         HStack(spacing: 9) {
             Image(systemName: live ? icon : (over ? "line.3.horizontal" : "folder"))
                 .font(.system(size: 14, weight: .medium))
-                .frame(width: 17).foregroundStyle(running ? Color.orange : Color.secondary)
+                .frame(width: 17).foregroundStyle(live ? (running ? tint : Color.secondary) : (over ? Color.secondary : tint))
                 .accessibilityHidden(true)
             Text(p.name).fontWeight(live ? .semibold : .regular).lineLimit(1)
             if live { Text(state).font(.caption).foregroundStyle(.secondary).fixedSize() }
             Spacer(minLength:0)
             Text(Clock.brief(seconds,language:locale.language.languageCode?.identifier == "ko" ? .korean : .english)).foregroundStyle(.secondary).monospacedDigit().fixedSize()
         }.padding(.horizontal,8).frame(height:38)
-        .background(live ? Color.orange.opacity(0.13) : Color.primary.opacity(over ? 0.08 : 0),
+        .background(live ? tint.opacity(0.14) : Color.primary.opacity(over ? 0.08 : 0),
                     in: RoundedRectangle(cornerRadius:8))
         .overlay { if selected { RoundedRectangle(cornerRadius:8).strokeBorder(Color(nsColor: .keyboardFocusIndicatorColor),lineWidth:2) } }
         .frame(height:40).contentShape(Rectangle()).onHover { over = $0 }
