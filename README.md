@@ -26,7 +26,6 @@
 <p align="center">
   <a href="https://github.com/lch5518/TimePocket/releases/download/mac-v1.2.0-preview.2/TimePocket-1.2.0-preview.2-arm64.dmg"><img src="docs/images/download-mac.svg" alt="Download Time Pocket for Mac 1.2.0 Preview 2 (DMG)" width="278" height="46"></a><br>
   <strong>1.2.0 Preview 2</strong> · Apple Silicon · macOS 14+ · 1.3 MB<br>
-  Apple has not notarized this preview. macOS may block it from opening.<br>
   <a href="#install-on-mac">Installation guide</a> &nbsp;·&nbsp;
   <a href="https://github.com/lch5518/TimePocket/releases/download/mac-v1.2.0-preview.2/TimePocket-1.2.0-preview.2-arm64.dmg.sha256">SHA-256 checksum</a> &nbsp;·&nbsp;
   <a href="#build-the-mac-app-from-source">Build from source</a>
@@ -44,7 +43,25 @@ Click the flame in your menu bar, then click a project to start. Drag your most-
 
 Press <kbd>⌘</kbd> <kbd>1</kbd> in Time Pocket to open **Focus History**. Pick a day on the heatmap, compare projects or open a session to correct it.
 
-![Mac Focus History showing 18 hours 29 minutes over 22 sessions, a 26-week heatmap, daily totals, project shares and recent sessions.](docs/images/mac-focus-history.png)
+![Mac Focus History window showing the project sidebar, Summary and Review tabs, a period switcher, 10 hours 9 minutes over 12 sessions, a 26-week heatmap, daily focus bars, project shares totaling 10 hours 21 minutes across overlapping sessions, recent sessions, and a live timer bar for two running projects.](docs/images/mac-focus-history.png)
+
+### Pomodoro focus and breaks
+
+Switch to **Pomodoro · 50 min** from the menu bar panel before starting a project. Time Pocket tracks each project's focus countdown, round progress and breaks independently, with optional completion chimes and customizable durations.
+
+![Two Time Pocket menu bar panels side by side. Left: Map Studio in Pomodoro Focus round 2 of 4 with 31 minutes 42 seconds remaining, an orange progress bar, and Pause and Finish buttons. Right: Map Studio on a Short break with 7 minutes 15 seconds remaining, End cycle, and Skip and focus buttons.](docs/images/mac-pomodoro.png)
+
+### Review and edit sessions
+
+Open the **Review** tab to expand individual sessions, inspect paused intervals and notes, and edit or delete past records without losing accuracy.
+
+![Mac Focus History Review tab with an expanded Map Studio session showing two focus intervals, a session note, and Edit and Delete buttons above recent completed sessions.](docs/images/mac-session-review.png)
+
+### Settings and global shortcuts
+
+Switch between English and Korean, configure menu bar time display and parallel timers, customize Pomodoro intervals, and assign global or per-project keyboard shortcuts in one native window.
+
+![Two Time Pocket Settings windows side by side. Left: General tab showing Language, Menu Bar display options, Open at login, and Run projects in parallel. Right: Shortcuts tab showing global shortcuts and per-project hotkeys.](docs/images/mac-settings.png)
 
 [Install on Mac](#install-on-mac) · [Mac guide](mac/README.md)
 
@@ -72,11 +89,13 @@ The Mac app runs on its own. You only need the DMG and an Apple Silicon Mac runn
 2. Drag **Time Pocket** into **Applications**, then launch it from there. Look for the flame in the menu bar. The app has no Dock icon.
 3. In the panel, choose **New Project**, enter a name and press <kbd>Return</kbd> to start your first timer. Click the flame to reopen the panel.
 
+![A pointer drags Time Pocket from the left to the Applications folder on the right.](docs/images/mac-install.gif)
+
 The app starts in English. Switch to Korean in **Settings → General → Language**. If the camera housing hides the flame, reopen Time Pocket to show the panel.
 
 ### Build the Mac app from source
 
-If macOS blocks the preview, you can build the same version locally with Xcode developer tools.
+You can also build the same version locally with Xcode developer tools.
 
 ```sh
 git clone --depth 1 --branch mac-v1.2.0-preview.2 https://github.com/lch5518/TimePocket.git
