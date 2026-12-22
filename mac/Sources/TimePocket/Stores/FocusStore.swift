@@ -41,6 +41,7 @@ final class FocusStore: ObservableObject {
     var reveal: () -> Void = {}
     var records: (UUID?) -> Void = { _ in }
     var settings: (UUID?) -> Void = { _ in }
+    var adjust: (UUID?) -> Void = { _ in }
     var updateKeys: ([String: Shortcut]) throws -> Void = { _ in }
 
     init(_ db: Database, menuBarDefaults: UserDefaults = .standard) throws {
@@ -67,7 +68,7 @@ final class FocusStore: ObservableObject {
         return Clock.countdown(ledger.plan.duration - elapsed)
     }
     var elapsed: TimeInterval { ledger.current?.seconds(at: time) ?? 0 }
-    var today: Totals { Totals(ledger.sessions, now: time, range: Period.day.range(now)) }
+    var today: Totals { Totals(ledger.sessions, now: time, range: Period.day.range(now), adjustments: ledger.adjustments) }
     var menuBarCurrentTime: String {
         if ledger.plan.rest != nil { return ready ? L10n.ready : countdown ?? "" }
         return ledger.current == nil ? "" : countdown ?? Clock.full(elapsed)
@@ -249,5 +250,22 @@ final class FocusStore: ObservableObject {
             }
             state.history[i] = session
         }
+    }
+
+    func addAdjustment(project: UUID?, date: Date, seconds: TimeInterval, note: String) throws {
+        let stamp = Date()
+        let normalizedDate = Calendar.current.isDate(date, inSameDayAs: stamp) ? min(date, stamp) : date
+        let adjustment = TimeAdjustment(
+            project: project,
+            date: normalizedDate,
+            seconds: seconds,
+            note: note.trimmingCharacters(in: .whitespacesAndNewlines),
+            createdAt: stamp
+        )
+        try change { try $0.addAdjustment(adjustment, now: stamp) }
+    }
+
+    func deleteAdjustment(_ id: UUID) throws {
+        try change { $0.deleteAdjustment(id) }
     }
 }

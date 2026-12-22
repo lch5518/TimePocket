@@ -255,3 +255,33 @@ extension L10n {
     static var minuteUnit: String { AppLanguage.current.choose("min", "분") }
     static var roundUnit: String { AppLanguage.current.choose("rounds", "회") }
 }
+
+// Time adjustments
+extension L10n {
+    static var adjustTime: String { AppLanguage.current.choose("Adjust Time", "시간 조정") }
+    static var adjustTimeMenu: String { AppLanguage.current.choose("Adjust Time…", "시간 조정…") }
+    static var adjustmentMode: String { AppLanguage.current.choose("Action", "방식") }
+    static var addTime: String { AppLanguage.current.choose("Add (+)", "추가 (+)") }
+    static var subtractTime: String { AppLanguage.current.choose("Subtract (−)", "차감 (−)") }
+    static var project: String { AppLanguage.current.choose("Project", "프로젝트") }
+    static var date: String { AppLanguage.current.choose("Date", "날짜") }
+    static var duration: String { AppLanguage.current.choose("Duration", "시간") }
+    static var hours: String { AppLanguage.current.choose("Hours", "시간") }
+    static var minutes: String { AppLanguage.current.choose("Minutes", "분") }
+    static var dayTotalPreview: String { AppLanguage.current.choose("Day total", "해당 날짜 합계") }
+    static var apply: String { AppLanguage.current.choose("Apply", "적용") }
+    static var manualAdjustments: String { AppLanguage.current.choose("Manual adjustments", "수동 시간 조정") }
+    static var deleteAdjustmentConfirm: String { AppLanguage.current.choose("Delete this adjustment?", "이 시간 조정을 삭제할까요?") }
+    static var deleteAdjustmentDetail: String { AppLanguage.current.choose("The project total for that day will be updated.", "해당 날짜의 프로젝트 합계가 다시 계산됩니다.") }
+    static var invalidAdjustmentDuration: String { AppLanguage.current.choose("Enter a non-zero duration up to 24 hours.", "0보다 크고 24시간 이하인 시간을 입력해 주세요.") }
+    static var invalidAdjustmentDate: String { AppLanguage.current.choose("Choose today or an earlier date.", "오늘 또는 이전 날짜를 선택해 주세요.") }
+    static var subtractExceedsTotal: String { AppLanguage.current.choose("Can’t subtract more than the time recorded on that day.", "해당 날짜에 기록된 시간보다 더 많이 차감할 수 없어요.") }
+    static var adjustmentZeroDuration: String { AppLanguage.current.choose("Enter a duration greater than zero.", "0보다 큰 시간을 입력해 주세요.") }
+    static func adjustmentCount(_ count: Int) -> String {
+        AppLanguage.current.choose(count == 1 ? "1 adjustment" : "\(count) adjustments", "\(count)건")
+    }
+    static func signedDuration(_ seconds: TimeInterval, language: AppLanguage = .current) -> String {
+        let sign = seconds < 0 ? "−" : "+"
+        return sign + Clock.brief(abs(seconds), language: language)
+    }
+}
