@@ -2,6 +2,7 @@ import SwiftUI
 
 struct PocketView: View {
     @ObservedObject var store: FocusStore
+    var updater: AppUpdater? = nil
     @State private var adding = false
     @State private var title = ""
     @State private var selected: UUID?
@@ -15,6 +16,9 @@ struct PocketView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
+            if let updater {
+                UpdateBannerView(updater: updater, recoveryActive: store.recovery != nil)
+            }
             if let warning = store.message ?? problem {
                 HStack {
                     Text(warning).font(.callout).fixedSize(horizontal:false,vertical:true)
@@ -259,5 +263,90 @@ private struct RecoveryView: View {
             Button(L10n.saveThrough) { store.perform { try store.resolve(end) } }
                 .panelAction(prominent: true)
         }.padding(.vertical,12)
+    }
+}
+
+private struct UpdateBannerView: View {
+    @ObservedObject var updater: AppUpdater
+    let recoveryActive: Bool
+
+    var body: some View {
+        if updater.shouldShowBanner {
+            VStack(alignment: .leading, spacing: 6) {
+                switch updater.state {
+                case .available(let release):
+                    HStack(spacing: 8) {
+                        Image(systemName: "arrow.down.circle.fill")
+                            .foregroundStyle(.orange)
+                        Text(L10n.updateAvailable(release.version.description))
+                            .font(.callout.weight(.medium))
+                            .lineLimit(1)
+                        Spacer(minLength: 4)
+                        Button(L10n.updateNow) {
+                            updater.installAvailableUpdate(recoveryActive: recoveryActive)
+                        }
+                        .controlSize(.small)
+                        .panelAction(prominent: true)
+                        .disabled(recoveryActive)
+                        Button { updater.dismissBanner() } label: {
+                            Image(systemName: "xmark")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(L10n.close)
+                    }
+                case .downloading(_, let progress):
+                    HStack {
+                        Text(L10n.downloadingUpdate(Int(round(progress * 100))))
+                            .font(.caption.weight(.medium))
+                            .monospacedDigit()
+                        Spacer()
+                        Button(L10n.cancel) { updater.cancel() }
+                            .font(.caption)
+                            .buttonStyle(.plain)
+                            .foregroundStyle(.secondary)
+                    }
+                    ProgressView(value: progress)
+                        .progressViewStyle(.linear)
+                        .controlSize(.small)
+                        .tint(.orange)
+                case .verifying:
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text(L10n.verifyingUpdate).font(.caption).foregroundStyle(.secondary)
+                    }
+                case .installing:
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text(L10n.installingUpdate).font(.caption).foregroundStyle(.secondary)
+                    }
+                case .manualInstall(let release, _):
+                    HStack(spacing: 8) {
+                        Image(systemName: "shippingbox.fill").foregroundStyle(.orange)
+                        Text(L10n.updateAvailable(release.version.description))
+                            .font(.callout.weight(.medium))
+                            .lineLimit(1)
+                        Spacer(minLength: 4)
+                        Button(L10n.openVerifiedDMG) {
+                            updater.installAvailableUpdate(recoveryActive: recoveryActive)
+                        }
+                        .controlSize(.small)
+                        .panelAction(prominent: true)
+                    }
+                default:
+                    EmptyView()
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 8)
+            .background(Color.orange.opacity(0.11), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(Color.orange.opacity(0.24), lineWidth: 1)
+                    .allowsHitTesting(false)
+            }
+            .padding(.bottom, 8)
+        }
     }
 }

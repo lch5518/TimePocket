@@ -289,3 +289,43 @@ extension L10n {
         return sign + Clock.brief(abs(seconds), language: language)
     }
 }
+
+// Software updates
+extension L10n {
+    static var softwareUpdate: String { AppLanguage.current.choose("Software Update", "소프트웨어 업데이트") }
+    static var autoCheckUpdates: String { AppLanguage.current.choose("Automatically check for updates", "업데이트 자동 확인") }
+    static var checkForUpdates: String { AppLanguage.current.choose("Check for Updates", "업데이트 확인") }
+    static var checkForUpdatesMenu: String { AppLanguage.current.choose("Check for Updates…", "업데이트 확인…") }
+    static var checkingUpdates: String { AppLanguage.current.choose("Checking for updates…", "업데이트 확인 중…") }
+    static var upToDate: String { AppLanguage.current.choose("You’re up to date.", "최신 버전입니다.") }
+    static func updateAvailable(_ version: String) -> String {
+        AppLanguage.current.choose("Update available · \(version)", "새 버전 \(version) 사용 가능")
+    }
+    static func updateAvailableDetail(_ version: String) -> String {
+        AppLanguage.current.choose("Time Pocket \(version) is ready to install.", "Time Pocket \(version) 버전을 설치할 수 있어요.")
+    }
+    static var updateNow: String { AppLanguage.current.choose("Update", "업데이트") }
+    static var installAndRestart: String { AppLanguage.current.choose("Install & Restart", "설치 및 재시작") }
+    static var releaseNotes: String { AppLanguage.current.choose("Release Notes", "릴리스 노트") }
+    static func downloadingUpdate(_ percent: Int) -> String {
+        AppLanguage.current.choose("Downloading update… \(percent)%", "업데이트 다운로드 중… \(percent)%")
+    }
+    static var verifyingUpdate: String { AppLanguage.current.choose("Verifying signature & notarization…", "서명 및 Apple 공증 확인 중…") }
+    static var installingUpdate: String { AppLanguage.current.choose("Installing and restarting…", "설치 후 재시작하는 중…") }
+    static var openVerifiedDMG: String { AppLanguage.current.choose("Open Installer DMG", "설치 DMG 열기") }
+    static var manualInstallHint: String {
+        AppLanguage.current.choose("This copy isn’t in a writable Applications folder. The verified DMG was saved to Downloads — drag Time Pocket into Applications to finish updating.",
+                                   "현재 위치에서는 앱을 자동 교체할 수 없어요. 검증된 DMG를 다운로드 폴더에 저장했으니 Applications로 드래그해 업데이트를 마쳐 주세요.")
+    }
+    static var updateHint: String {
+        AppLanguage.current.choose("Downloads are verified with SHA-256, Developer ID and Apple notarization. Running timers pause safely before restarting.",
+                                   "다운로드한 파일은 SHA-256, Developer ID 서명 및 Apple 공증을 모두 검증합니다. 진행 중인 타이머는 재시작 전에 안전하게 일시정지돼요.")
+    }
+    static var updateCheckFailed: String { AppLanguage.current.choose("Couldn’t check for updates right now.", "지금은 업데이트를 확인할 수 없어요.") }
+    static var updateDownloadFailed: String { AppLanguage.current.choose("Couldn’t download the update.", "업데이트 파일을 내려받지 못했어요.") }
+    static var updateChecksumMismatch: String { AppLanguage.current.choose("The downloaded update didn’t match its SHA-256 checksum.", "다운로드한 파일의 SHA-256 체크섬이 일치하지 않아요.") }
+    static var updateVerifyFailed: String { AppLanguage.current.choose("Couldn’t verify the update package.", "업데이트 패키지를 확인할 수 없어요.") }
+    static var updateSignatureFailed: String { AppLanguage.current.choose("The update failed Apple Developer ID or notarization verification.", "Apple Developer ID 서명 또는 공증 검증에 실패했어요.") }
+    static var updateInstallFailed: String { AppLanguage.current.choose("Couldn’t prepare the updated app.", "업데이트 앱을 준비하지 못했어요.") }
+    static var tryAgain: String { AppLanguage.current.choose("Try Again", "다시 시도") }
+}

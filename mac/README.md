@@ -16,6 +16,12 @@ Drag the flame icon onto the Applications folder, then launch Time Pocket from A
 
 ![A pointer drags Time Pocket from the left to the Applications folder on the right.](../docs/images/mac-install.gif)
 
+### Automatic updates
+
+Time Pocket checks GitHub Releases once a day when **Settings → General → Software Update → Automatically check for updates** is enabled. You can also choose **Check for Updates…** from the menu bar right-click menu or **Settings → General**.
+
+When a newer stable Mac release is available, click **Update** in the menu bar panel or **Install & Restart** in Settings. Time Pocket downloads the DMG over HTTPS, verifies its SHA-256 checksum, bundle ID, pinned Developer ID team signature, and Apple notarization, pauses any running timers cleanly, replaces the app bundle atomically, and relaunches. If the app is running from a read-only location, it saves and opens the verified DMG in Downloads instead.
+
 ## Build and run
 
 Use Xcode developer tools. This Swift Package Manager project has no external package dependencies. From `mac/`, run the following commands.

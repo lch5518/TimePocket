@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct PreferencesView: View {
     @ObservedObject var store: FocusStore
+    private let updater: AppUpdater?
     @State private var tab: Int
     @State private var editing: Project?
     @State private var name = ""
@@ -14,8 +15,9 @@ struct PreferencesView: View {
     @State private var login = SMAppService.mainApp.status
     @Environment(\.controlActiveState) private var activity
 
-    init(store: FocusStore, project: UUID?) {
+    init(store: FocusStore, project: UUID?, updater: AppUpdater? = nil) {
         self.store = store
+        self.updater = updater
         _tab = State(initialValue:project == nil ? 0 : 1)
         let p = store.ledger.projects.first { $0.id == project }
         _editing = State(initialValue:p)
@@ -124,8 +126,14 @@ struct PreferencesView: View {
                 LabeledContent(L10n.lock,value:L10n.keepTiming)
                 if !store.parallel { LabeledContent(L10n.undoSwitch,value:L10n.withinTen) }
             }
+            if let updater {
+                SoftwareUpdateSection(updater: updater, recoveryActive: store.recovery != nil)
+            } else {
+                Section {
+                    LabeledContent("Time Pocket for Mac", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.3.0")
+                }
+            }
             Section {
-                LabeledContent("Time Pocket for Mac",value:Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "1.3.0")
                 Button(L10n.quit) { NSApp.terminate(nil) }
             } footer: { Text(L10n.quitHint) }
         }.formStyle(.grouped)
@@ -322,5 +330,123 @@ struct PreferencesView: View {
         p.allowedContentTypes = [.json]
         p.allowsMultipleSelection = false
         if p.runModal() == .OK, let url = p.url { attempt { imported = try Backup.parse(Data(contentsOf:url)) } }
+    }
+}
+
+private struct SoftwareUpdateSection: View {
+    @ObservedObject var updater: AppUpdater
+    let recoveryActive: Bool
+
+    var body: some View {
+        Section {
+            LabeledContent("Time Pocket for Mac", value: updater.currentVersion.description)
+            Toggle(L10n.autoCheckUpdates, isOn: $updater.autoCheckEnabled)
+            statusRow
+        } header: {
+            Text(L10n.softwareUpdate)
+        } footer: {
+            Text(L10n.updateHint)
+        }
+    }
+
+    @ViewBuilder private var statusRow: some View {
+        switch updater.state {
+        case .idle:
+            HStack {
+                Spacer()
+                Button(L10n.checkForUpdates) { updater.checkForUpdates(userInitiated: true) }
+                    .pocketAction()
+            }
+        case .checking:
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text(L10n.checkingUpdates).foregroundStyle(.secondary)
+                Spacer()
+                Button(L10n.cancel) { updater.cancel() }
+                    .buttonStyle(.borderless)
+            }
+        case .upToDate:
+            HStack {
+                Label(L10n.upToDate, systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Button(L10n.checkForUpdates) { updater.checkForUpdates(userInitiated: true) }
+                    .pocketAction()
+            }
+        case .available(let release):
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    Image(systemName: "arrow.down.circle.fill").foregroundStyle(.orange)
+                    Text(L10n.updateAvailableDetail(release.version.description))
+                        .fontWeight(.medium)
+                    Spacer()
+                }
+                HStack(spacing: 10) {
+                    Link(L10n.releaseNotes, destination: release.releaseURL)
+                        .font(.callout)
+                    Spacer()
+                    Button(L10n.installAndRestart) {
+                        updater.installAvailableUpdate(recoveryActive: recoveryActive)
+                    }
+                    .pocketAction(prominent: true)
+                    .disabled(recoveryActive)
+                }
+            }
+            .padding(.vertical, 2)
+        case .downloading(_, let progress):
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text(L10n.downloadingUpdate(Int(round(progress * 100))))
+                        .monospacedDigit()
+                    Spacer()
+                    Button(L10n.cancel) { updater.cancel() }
+                        .buttonStyle(.borderless)
+                }
+                ProgressView(value: progress)
+                    .progressViewStyle(.linear)
+                    .tint(.orange)
+            }
+            .padding(.vertical, 2)
+        case .verifying:
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text(L10n.verifyingUpdate).foregroundStyle(.secondary)
+            }
+        case .installing:
+            HStack(spacing: 8) {
+                ProgressView().controlSize(.small)
+                Text(L10n.installingUpdate).foregroundStyle(.secondary)
+            }
+        case .manualInstall(let release, _):
+            VStack(alignment: .leading, spacing: 8) {
+                Text(L10n.manualInstallHint)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Link(L10n.releaseNotes, destination: release.releaseURL)
+                        .font(.callout)
+                    Spacer()
+                    Button(L10n.openVerifiedDMG) {
+                        updater.installAvailableUpdate(recoveryActive: recoveryActive)
+                    }
+                    .pocketAction(prominent: true)
+                }
+            }
+            .padding(.vertical, 2)
+        case .failed(let message):
+            VStack(alignment: .leading, spacing: 8) {
+                Text(message)
+                    .font(.callout)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Spacer()
+                    Button(L10n.tryAgain) { updater.checkForUpdates(userInitiated: true) }
+                        .pocketAction()
+                }
+            }
+            .padding(.vertical, 2)
+        }
     }
 }

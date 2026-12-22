@@ -16,6 +16,7 @@ enum TimePocketApp {
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var store: FocusStore!
+    private let updater = AppUpdater()
     private var item: NSStatusItem!
     private let popover = NSPopover()
     private var anchorWindow: NSPanel?
@@ -109,6 +110,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             // Wait for the menu bar to position the item before attaching the popover.
             DispatchQueue.main.asyncAfter(deadline:.now() + 0.4) { [weak self] in self?.showPanel() }
         }
+        if !isDemo {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
+                self?.updater.checkIfDue()
+            }
+        }
     }
 
     @objc private func tick() { store.tick() }
@@ -116,6 +122,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     @objc private func wake() {
         if store.ledger.current?.running == true && store.recovery == nil { store.requireReview() }
         store.tick()
+        if !isDemo { updater.checkIfDue() }
     }
     @objc private func reopen() { showPanel() }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -179,6 +186,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             let menu = NSMenu()
             menu.addItem(withTitle:L10n.history,action:#selector(openRecords),keyEquivalent:"").target = self
             menu.addItem(withTitle:L10n.openSettings,action:#selector(openSettings),keyEquivalent:",").target = self
+            menu.addItem(withTitle:L10n.checkForUpdatesMenu,action:#selector(checkForUpdates),keyEquivalent:"").target = self
             menu.addItem(.separator())
             menu.addItem(withTitle:L10n.quit,action:#selector(NSApplication.terminate(_:)),keyEquivalent:"q")
             item.menu = menu
@@ -199,7 +207,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         let pointer = click ?? NSEvent.mouseLocation
         let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) }) ?? NSScreen.main
         let layout = MenuBarLayout.current(for: button)
-        let view = NSHostingController(rootView: LanguageRoot(store: store, content: PocketView(store: store)))
+        let view = NSHostingController(rootView: LanguageRoot(store: store, content: PocketView(store: store, updater: updater)))
         view.sizingOptions = [.preferredContentSize, .intrinsicContentSize]
         popover.animates = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         popover.contentViewController = view
@@ -269,7 +277,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             for (label,sel,key) in items { menu.addItem(withTitle:label,action:sel,keyEquivalent:key) }
             root.submenu = menu
         }
-        submenu("Time Pocket", [(L10n.openSettings,#selector(openSettings),","), (L10n.quit,#selector(NSApplication.terminate(_:)),"q")])
+        submenu("Time Pocket", [(L10n.openSettings,#selector(openSettings),","), (L10n.checkForUpdatesMenu,#selector(checkForUpdates),""), (L10n.quit,#selector(NSApplication.terminate(_:)),"q")])
         submenu(L10n.file,[(L10n.history,#selector(openRecords),"1"),(L10n.close,#selector(NSWindow.performClose(_:)),"w")])
         submenu(L10n.edit,[(L10n.undo,Selector(("undo:")),"z"),(L10n.redo,Selector(("redo:")),"Z"),
                       (L10n.cut,#selector(NSText.cut(_:)),"x"),(L10n.copy,#selector(NSText.copy(_:)),"c"),
@@ -277,12 +285,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         NSApp.mainMenu = bar
     }
     @objc private func openSettings() { settings(project:nil) }
+    @objc private func checkForUpdates() {
+        settings(project: nil)
+        updater.checkForUpdates(userInitiated: true)
+    }
     @objc private func openRecords() { records(edit:nil) }
     private func settings(project:UUID?) {
         let width: CGFloat
         if #available(macOS 26, *) { width = 770 } else { width = 580 }
         present("settings",title:L10n.settings,size:NSSize(width:width,height:540), refresh:project != nil,
-                content:PreferencesView(store:store,project:project))
+                content:PreferencesView(store:store,project:project,updater:updater))
     }
     private func records(edit:UUID?) {
         present("history",title:L10n.historyWindow,size:NSSize(width:1130,height:740),refresh:edit != nil,
