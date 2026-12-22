@@ -2,17 +2,17 @@
 
 Time Pocket runs in the menu bar on Apple Silicon Macs with macOS 14 or later. It works offline without an account and stores its data separately from the mobile app.
 
-## Install the Mac preview
+## Install Time Pocket
 
-[Download 1.2.0 Preview 2 (DMG)](https://github.com/lch5518/TimePocket/releases/download/mac-v1.2.0-preview.2/TimePocket-1.2.0-preview.2-arm64.dmg) · [Installation guide](../README.md#install-on-mac) · [SHA-256 checksum](https://github.com/lch5518/TimePocket/releases/download/mac-v1.2.0-preview.2/TimePocket-1.2.0-preview.2-arm64.dmg.sha256)
+[Download 1.2.0 (DMG)](https://github.com/lch5518/TimePocket/releases/download/mac-v1.2.0/TimePocket-1.2.0-arm64.dmg) · [Installation guide](../README.md#install-on-mac) · [SHA-256 checksum](https://github.com/lch5518/TimePocket/releases/download/mac-v1.2.0/TimePocket-1.2.0-arm64.dmg.sha256)
 
-This preview uses an ad hoc signature and has no Apple notarization. If macOS [cannot check the app for malicious software](https://support.apple.com/102445), [build the same version from source](../README.md#build-the-mac-app-from-source). If you already use Time Pocket, [back up your records](#protect-your-records) before replacing the app.
+This release is signed with Developer ID and notarized by Apple. If you already use Time Pocket, [back up your records](#protect-your-records) before replacing the app.
 
-To verify the download, save the DMG and checksum in the same folder. In that folder, run `shasum -a 256 -c TimePocket-1.2.0-preview.2-arm64.dmg.sha256` and check that the result says `OK`.
+To verify the download, save the DMG and checksum in the same folder. In that folder, run `shasum -a 256 -c TimePocket-1.2.0-arm64.dmg.sha256` and check that the result says `OK`.
 
 ### From the app to Applications
 
-Drag the flame icon onto the Applications folder, then launch Time Pocket from Applications. The animation shows the new installer layout on `dev`. The published Preview 2 has a different icon order.
+Drag the flame icon onto the Applications folder, then launch Time Pocket from Applications.
 
 ![A pointer drags Time Pocket from the left to the Applications folder on the right.](../docs/images/mac-install.gif)
 
