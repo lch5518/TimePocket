@@ -166,6 +166,17 @@ struct PreferencesView: View {
                 })).disabled(store.ledger.timers.count > 1)
                 Text(store.ledger.timers.count > 1 ? L10n.parallelBusy : (store.parallel ? L10n.parallelHint : L10n.exclusiveHint))
                     .font(.callout).foregroundStyle(.secondary)
+                Picker(L10n.idleReminder, selection: $store.idleThreshold) {
+                    ForEach(IdleThreshold.allCases) { option in
+                        Text(option.label(in: store.language)).tag(option)
+                    }
+                }
+                .pickerStyle(.menu)
+                .id(store.language)
+                .accessibilityIdentifier("preferences.idleThreshold")
+                if store.idleThreshold != .off {
+                    Text(L10n.idleReminderHint).font(.callout).foregroundStyle(.secondary)
+                }
                 LabeledContent(L10n.sleep,value:L10n.autoPause)
                 LabeledContent(L10n.lock,value:L10n.keepTiming)
                 if !store.parallel { LabeledContent(L10n.undoSwitch,value:L10n.withinTen) }

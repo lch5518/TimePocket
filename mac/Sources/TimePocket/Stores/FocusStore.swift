@@ -9,12 +9,24 @@ final class FocusStore: ObservableObject {
     @Published private(set) var now = Date()
     @Published private(set) var pending: SwitchUndo?
     @Published private(set) var recovery: Date?
+    @Published private(set) var idleNotice: IdleNotice?
     @Published var message: String?
     @Published var justSaved: UUID?
     @Published private var pinned: HistoryScope?
+    private var awaySince: Date?
     private var savedUntil = Date.distantPast
     private var uptime = ProcessInfo.processInfo.systemUptime
     // Device preferences are independent of focus records and shared backups.
+    @Published var idleThreshold: IdleThreshold {
+        didSet {
+            guard oldValue != idleThreshold else { return }
+            idleThreshold.save(to: menuBarDefaults)
+            if idleThreshold == .off {
+                awaySince = nil
+                idleNotice = nil
+            }
+        }
+    }
     @Published var iconOnly = UserDefaults.standard.bool(forKey:"TimePocket.menuBarIconOnly") {
         didSet {
             UserDefaults.standard.set(iconOnly, forKey:"TimePocket.menuBarIconOnly")
@@ -44,11 +56,13 @@ final class FocusStore: ObservableObject {
     var settings: (UUID?) -> Void = { _ in }
     var adjust: (UUID?) -> Void = { _ in }
     var updateKeys: ([String: Shortcut]) throws -> Void = { _ in }
+    var idleSeconds: () -> TimeInterval = { 0 }
 
     init(_ db: Database, menuBarDefaults: UserDefaults = .standard) throws {
         self.db = db
         self.menuBarDefaults = menuBarDefaults
         menuBarTimeMode = MenuBarTimeMode.read(from: menuBarDefaults)
+        idleThreshold = IdleThreshold.read(from: menuBarDefaults)
         var state = try db.load()
         let previous = state
         state.upgradePomodoroDefaults()
@@ -113,14 +127,21 @@ final class FocusStore: ObservableObject {
                 var state = ledger
                 try state.advanceTimers(at: date)
                 try commit(state, at: date, uptime: next)
+                if ledger.runningCount == 0 {
+                    awaySince = nil
+                    idleNotice = nil
+                }
                 return
             } catch {
                 recovery = end
                 pending = nil
+                awaySince = nil
+                idleNotice = nil
                 message = error.localizedDescription
                 reveal()
             }
         }
+        evaluateIdle(at: date)
         if let seen = ledger.lastSeen, recovery == nil, date.timeIntervalSince(seen) >= 60 {
             do {
                 var state = ledger
@@ -157,8 +178,52 @@ final class FocusStore: ObservableObject {
         now = date
         uptime = next
         if beganBreak && proposed.plan.sound { playChime() }
+        if proposed.runningCount == 0 {
+            awaySince = nil
+            idleNotice = nil
+        }
         message = nil
         refresh()
+    }
+
+    private func evaluateIdle(at date: Date) {
+        guard ledger.runningCount > 0, recovery == nil, let threshold = idleThreshold.seconds else {
+            awaySince = nil
+            if ledger.runningCount == 0 || recovery != nil { idleNotice = nil }
+            return
+        }
+        let earliestActiveSpan = ledger.activeSessions
+            .filter(\.running)
+            .compactMap { $0.spans.last?.start }
+            .min() ?? date
+        let idle = max(0, idleSeconds())
+        let candidateSince = max(earliestActiveSpan, date.addingTimeInterval(-idle))
+        if idle >= threshold && date.timeIntervalSince(candidateSince) >= threshold {
+            if awaySince == nil || candidateSince < awaySince! {
+                awaySince = candidateSince
+            }
+        } else if let since = awaySince, idle < min(15, threshold / 2) {
+            awaySince = nil
+            if idleNotice == nil && date.timeIntervalSince(since) >= threshold {
+                idleNotice = IdleNotice(since: since, returnedAt: date)
+                reveal()
+            }
+        }
+    }
+
+    func keepIdleTime() {
+        awaySince = nil
+        idleNotice = nil
+    }
+
+    func discardIdleTime(keepRunning: Bool) throws {
+        guard let notice = idleNotice else { return }
+        let stamp = now
+        var next = ledger
+        try next.trimIdleFromRunning(since: notice.since, resumingAt: notice.returnedAt, at: stamp, keepRunning: keepRunning)
+        try commit(next, at: stamp, uptime: uptime)
+        awaySince = nil
+        idleNotice = nil
     }
 
     func change(_ work: (inout Ledger) throws -> Void) throws {
@@ -238,6 +303,8 @@ final class FocusStore: ObservableObject {
 
     func suspend(_ reason: Pause) throws {
         pending = nil
+        awaySince = nil
+        idleNotice = nil
         guard ledger.current?.running == true, recovery == nil else { return }
         do { try change { try $0.suspendAll(reason, at: Date()) } }
         catch {

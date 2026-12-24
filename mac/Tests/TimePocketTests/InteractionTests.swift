@@ -149,4 +149,64 @@ final class InteractionTests: XCTestCase {
         store.tick(at: savedAt.addingTimeInterval(10.1), uptime: ProcessInfo.processInfo.systemUptime + 10.1)
         XCTAssertNil(store.justSaved)
     }
+
+    @MainActor
+    func testIdleReturnPromptsAndSupportsKeepExcludeContinueAndExcludePause() throws {
+        let suite = "TimePocket.tests.idle.\(UUID().uuidString)"
+        let prefs = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { prefs.removePersistentDomain(forName: suite) }
+
+        let db = try Database(url: nil)
+        let store = try FocusStore(db, menuBarDefaults: prefs)
+        XCTAssertEqual(store.idleThreshold, .ten)
+
+        var currentIdle: TimeInterval = 0
+        var revealed = 0
+        store.idleSeconds = { currentIdle }
+        store.reveal = { revealed += 1 }
+
+        let t0 = Date(timeIntervalSince1970: 1_750_000_000)
+        var initial = Ledger()
+        let work = try initial.saveProject("Coding")
+        try initial.startAlongside(work, at: t0)
+        try store.commit(initial, at: t0, uptime: 100)
+
+        // Work actively for 30m -> t0 + 1800, then walk away for 40m -> t0 + 4200.
+        currentIdle = 2400
+        store.tick(at: t0 + 4200, uptime: 4300)
+        // Still away: prompt waits until user returns.
+        XCTAssertNil(store.idleNotice)
+        XCTAssertEqual(revealed, 0)
+
+        // User returns at t0 + 4202 (input age drops to 2s) -> prompt opens immediately!
+        currentIdle = 2
+        store.tick(at: t0 + 4202, uptime: 4302)
+        let notice = try XCTUnwrap(store.idleNotice)
+        XCTAssertEqual(notice.since.timeIntervalSince(t0), 1800, accuracy: 5)
+        XCTAssertEqual(notice.awaySeconds, 2402, accuracy: 5)
+        XCTAssertEqual(revealed, 1)
+
+        // User works 5 more minutes (t0 + 4502) before clicking "Exclude & Continue":
+        // pre-idle 30m + post-return 5m = 35m kept; 40m away gap excluded; timer stays running!
+        store.tick(at: t0 + 4502, uptime: 4602)
+        try store.discardIdleTime(keepRunning: true)
+        XCTAssertNil(store.idleNotice)
+        XCTAssertEqual(store.ledger.runningCount, 1)
+        XCTAssertEqual(store.elapsed, 2100, accuracy: 5)
+        XCTAssertEqual(store.ledger.current?.spans.count, 2)
+        try store.ledger.validate(now: t0 + 4502)
+
+        // Second idle cycle -> user chooses "Exclude & Pause": timer pauses at idle start.
+        currentIdle = 900
+        store.tick(at: t0 + 5402, uptime: 5502)
+        currentIdle = 1
+        store.tick(at: t0 + 5403, uptime: 5503)
+        XCTAssertNotNil(store.idleNotice)
+        try store.discardIdleTime(keepRunning: false)
+        XCTAssertNil(store.idleNotice)
+        XCTAssertEqual(store.ledger.runningCount, 0)
+        XCTAssertEqual(store.ledger.current?.pause, .manual)
+        XCTAssertEqual(store.elapsed, 2101, accuracy: 5)
+        try store.ledger.validate(now: t0 + 5403)
+    }
 }

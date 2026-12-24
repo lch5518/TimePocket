@@ -173,6 +173,15 @@ enum L10n {
     static var autoPause: String { AppLanguage.current.choose("Pause automatically", "자동 일시정지") }
     static var lock: String { AppLanguage.current.choose("Screen locks", "화면 잠금") }
     static var keepTiming: String { AppLanguage.current.choose("Keep timing", "계속 기록") }
+    static var idleReminder: String { AppLanguage.current.choose("Away prompt", "자리 비움 확인") }
+    static var idleReminderHint: String { AppLanguage.current.choose("Asks whether to keep or discard idle time when you return while a timer is running.", "타이머 실행 중 자리를 비웠다가 돌아오면 비운 시간을 유지할지 제외할지 물어봐요.") }
+    static func idleDetectedTitle(_ duration: String) -> String {
+        AppLanguage.current.choose("Away for \(duration)", "\(duration) 동안 자리를 비웠어요")
+    }
+    static var idleDetectedDetail: String { AppLanguage.current.choose("No keyboard or pointer activity was detected while focusing.", "몰입 타이머가 돌아가는 동안 입력이 없었어요.") }
+    static var keepIdleTime: String { AppLanguage.current.choose("Keep Time", "시간 유지") }
+    static var discardAndContinue: String { AppLanguage.current.choose("Exclude & Continue", "제외 후 계속") }
+    static var discardAndPause: String { AppLanguage.current.choose("Exclude & Pause", "제외 후 멈춤") }
     static var undoSwitch: String { AppLanguage.current.choose("Undo a project switch", "프로젝트 전환 취소") }
     static var withinTen: String { AppLanguage.current.choose("Within 10 seconds", "전환 후 10초 이내") }
     static var quitHint: String { AppLanguage.current.choose("Quitting pauses all running timers.", "진행 중인 몰입은 멈춘 상태로 보관합니다.") }

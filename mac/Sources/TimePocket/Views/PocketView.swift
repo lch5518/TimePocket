@@ -29,6 +29,9 @@ struct PocketView: View {
             if let recovery = store.recovery {
                 RecoveryView(store:store, end:recovery)
             } else {
+                if let notice = store.idleNotice {
+                    IdleNoticeView(store: store, notice: notice)
+                }
                 FocusControls(store: store)
                 if let undo = store.pending {
                     let left = max(1,Int(ceil(10 - store.now.timeIntervalSince(undo.date))))
@@ -245,6 +248,54 @@ private struct ProjectRow: View {
         .help(p.name)
         .accessibilityElement(children:.combine).accessibilityAddTraits(.isButton)
         .accessibilityAction { choose() }
+    }
+}
+
+private struct IdleNoticeView: View {
+    @ObservedObject var store: FocusStore
+    let notice: IdleNotice
+
+    var body: some View {
+        let away = Clock.brief(notice.awaySeconds, language: store.language)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "clock.badge.questionmark")
+                    .foregroundStyle(.orange)
+                Text(L10n.idleDetectedTitle(away))
+                    .font(.callout.weight(.semibold))
+                Spacer()
+                Button(L10n.keepIdleTime) {
+                    store.keepIdleTime()
+                }
+                .controlSize(.small)
+                .panelAction()
+            }
+            Text(L10n.idleDetectedDetail)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 6) {
+                Button(L10n.discardAndPause) {
+                    store.perform { try store.discardIdleTime(keepRunning: false) }
+                }
+                .controlSize(.small)
+                .panelAction()
+                Spacer(minLength: 0)
+                Button(L10n.discardAndContinue) {
+                    store.perform { try store.discardIdleTime(keepRunning: true) }
+                }
+                .controlSize(.small)
+                .panelAction(prominent: true)
+            }
+        }
+        .padding(10)
+        .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Color.orange.opacity(0.24), lineWidth: 1)
+                .allowsHitTesting(false)
+        }
+        .padding(.bottom, 8)
     }
 }
 

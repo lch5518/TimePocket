@@ -139,4 +139,35 @@ extension Ledger {
             try finishTimer(timer.project, at: date)
         }
     }
+
+    /// Excludes an idle interval (`since ..< resumingAt`) from all currently running timers.
+    mutating func trimIdleFromRunning(since idleStart: Date, resumingAt: Date, at now: Date, keepRunning: Bool) throws {
+        let cut = min(idleStart, now)
+        try advanceTimers(at: cut)
+        var values = timers
+        var changed = false
+        for i in values.indices {
+            guard var session = values[i].session, session.running,
+                  let last = session.spans.last else { continue }
+            let effectiveCut = max(last.start, cut)
+            let resume = min(now, max(effectiveCut, resumingAt))
+            if keepRunning {
+                if effectiveCut <= last.start {
+                    session.spans[session.spans.count - 1].start = resume
+                } else if resume > effectiveCut {
+                    try session.close(at: effectiveCut)
+                    session.pause = nil
+                    session.spans.append(Span(start: resume))
+                }
+            } else {
+                try session.close(at: effectiveCut)
+                session.pause = .manual
+            }
+            values[i].session = session
+            changed = true
+        }
+        if changed {
+            install(values, at: now)
+        }
+    }
 }

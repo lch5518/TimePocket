@@ -1,4 +1,5 @@
 import AppKit
+import CoreGraphics
 import SwiftUI
 
 @main
@@ -130,6 +131,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         store.records = { [weak self] id in self?.records(edit:id) }
         store.adjust = { [weak self] id in self?.presentAdjustment(project: id) }
         store.updateKeys = { [weak self] value in try self?.keys.apply(value) }
+        if !isDemo {
+            store.idleSeconds = {
+                CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .null)
+            }
+        }
         keys.run = { [weak self] value in self?.hotKey(value) }
         do { try keys.apply(store.ledger.shortcuts) }
         catch { store.message = error.localizedDescription }
@@ -170,8 +176,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
     @objc private func checkUpdatesIfDue() { if !isDemo { updater.checkIfDue() } }
     @objc private func sleeping() { store.perform { try store.suspend(.sleep) } }
     @objc private func wake() {
+        let pausedBySleep = store.ledger.timers.contains { $0.session?.pause == .sleep }
         if store.ledger.current?.running == true && store.recovery == nil { store.requireReview() }
         store.tick()
+        if pausedBySleep && store.recovery == nil {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.showPanel() }
+        }
         if !isDemo { updater.checkIfDue() }
     }
     @objc private func reopen() { showPanel() }
