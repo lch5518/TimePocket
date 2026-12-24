@@ -340,6 +340,7 @@ struct PreferencesView: View {
             Section(L10n.localData) {
                 LabeledContent(L10n.projects,value:store.language.choose(String(store.ledger.projects.count), "\(store.ledger.projects.count)개"))
                 LabeledContent(L10n.completed,value:store.language.choose(String(store.ledger.history.count), "\(store.ledger.history.count)건"))
+                LabeledContent(L10n.manualAdjustments,value:store.language.choose(String(store.ledger.adjustments.count), "\(store.ledger.adjustments.count)건"))
                 Text(L10n.noSync).foregroundStyle(.secondary)
             }
             Section {

@@ -34,7 +34,7 @@ struct FocusHistory {
     let days: [FocusDay]
 
     var average: TimeInterval {
-        totals.count == 0 ? 0 : totals.projectSeconds / Double(totals.count)
+        totals.count == 0 ? 0 : totals.trackedSeconds / Double(totals.count)
     }
 
     init(sessions: [Session], adjustments: [TimeAdjustment] = [], scope: HistoryScope, period: Period, anchor: Date,

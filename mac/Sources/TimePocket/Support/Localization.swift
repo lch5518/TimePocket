@@ -36,6 +36,14 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     func backupSummary(old: Ledger, new: Ledger) -> String {
         let before = old.projects.count
         let after = new.projects.count
+        let oldAdj = old.adjustments.count
+        let newAdj = new.adjustments.count
+        if oldAdj > 0 || newAdj > 0 {
+            return choose(
+                "Replace all local data? Projects \(before) → \(after), sessions \(old.history.count) → \(new.history.count), adjustments \(oldAdj) → \(newAdj). Shortcuts and menu bar settings will also be replaced. This can’t be undone.",
+                "프로젝트 \(before)개, 기록 \(old.history.count)건, 시간 조정 \(oldAdj)건을 백업의 프로젝트 \(after)개, 기록 \(new.history.count)건, 시간 조정 \(newAdj)건으로 교체합니다. 단축키와 메뉴바 설정도 바뀝니다. 이 작업은 되돌릴 수 없어요."
+            )
+        }
         return choose(
             "Replace all local data? Projects \(before) → \(after), sessions \(old.history.count) → \(new.history.count). Shortcuts and menu bar settings will also be replaced. This can’t be undone.",
             "프로젝트 \(before)개와 기록 \(old.history.count)건을 백업의 프로젝트 \(after)개와 기록 \(new.history.count)건으로 교체합니다. 단축키와 메뉴바 설정도 바뀝니다. 이 작업은 되돌릴 수 없어요."

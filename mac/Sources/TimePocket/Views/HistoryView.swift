@@ -39,7 +39,7 @@ struct HistoryView: View {
 
     private var selectedProject: UUID? {
         if case .project(let id) = state.scope { return id }
-        return store.ledger.visible.first?.id
+        return nil
     }
     private var initialAdjustmentDate: Date {
         if state.period != .all && anchor <= store.now { return anchor }

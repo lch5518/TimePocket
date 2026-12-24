@@ -122,23 +122,26 @@ struct HistoryDashboard: View {
     }
 
     private var recentSessions: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let hasActivity = !data.rows.isEmpty || !data.adjustmentRows.isEmpty
+        return VStack(alignment: .leading, spacing: 0) {
             HStack {
-                Text(language.choose("Recent sessions", "최근 몰입")).font(.headline)
+                Text(data.rows.isEmpty && !data.adjustmentRows.isEmpty
+                     ? L10n.manualAdjustments
+                     : language.choose("Recent sessions", "최근 몰입")).font(.headline)
                 Spacer()
                 Button(action: review) {
                     HStack(spacing: 4) {
                         Text(language.choose("See all", "전체 보기"))
                         Image(systemName: "chevron.right").font(.caption)
                     }
-                }.buttonStyle(.plain).foregroundStyle(.secondary).disabled(data.rows.isEmpty)
+                }.buttonStyle(.plain).foregroundStyle(.secondary).disabled(!hasActivity)
             }.padding(.bottom, 8)
-            if data.rows.isEmpty {
+            if !hasActivity {
                 VStack(spacing: 10) {
                     Image(systemName: "clock").font(.system(size: 28, weight: .light))
                     Text(L10n.noRecords).font(.body)
                 }.foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
+            } else if !data.rows.isEmpty {
                 GeometryReader { proxy in
                     let count = max(1, Int(proxy.size.height / 48))
                     VStack(spacing: 0) {
@@ -148,8 +151,44 @@ struct HistoryDashboard: View {
                         }
                     }
                 }
+            } else {
+                GeometryReader { proxy in
+                    let count = max(1, Int(proxy.size.height / 48))
+                    VStack(spacing: 0) {
+                        ForEach(data.adjustmentRows.prefix(count)) { item in
+                            if item.id != data.adjustmentRows.first?.id { Divider() }
+                            recentAdjustment(item).frame(height: min(64, proxy.size.height / CGFloat(count) - 1))
+                        }
+                    }
+                }
             }
         }.historyCard()
+    }
+
+    private func recentAdjustment(_ item: TimeAdjustment) -> some View {
+        let date = item.date.formatted(.dateTime.month(.abbreviated).day().locale(language.locale))
+        let signed = L10n.signedDuration(item.seconds, language: language)
+        return Button(action: review) {
+            HStack(spacing: 10) {
+                Image(systemName: "clock.badge.plus")
+                    .foregroundStyle(item.project == nil ? Color.secondary : ledger.tintColor(for: item.project))
+                    .frame(width: 16)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(ledger.name(item.project)).lineLimit(1).fontWeight(.medium)
+                    Text(date).lineLimit(1).font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                if !item.note.isEmpty { Image(systemName: "note.text").foregroundStyle(.secondary).help(item.note) }
+                Text(signed)
+                    .fontWeight(.medium)
+                    .foregroundStyle(item.seconds > 0 ? Color.orange : Color.secondary)
+                    .monospacedDigit()
+                    .fixedSize()
+                Image(systemName: "chevron.right").font(.caption).foregroundStyle(.tertiary)
+            }.frame(maxHeight: .infinity).contentShape(Rectangle())
+        }.buttonStyle(.plain)
+            .accessibilityLabel(ledger.name(item.project) + " · " + date + " · " + signed)
+            .help(L10n.viewHistory)
     }
 
     private func recent(_ row: Session) -> some View {

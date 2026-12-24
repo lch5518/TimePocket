@@ -68,4 +68,17 @@ final class LocalizationTests: XCTestCase {
         XCTAssertFalse(String(decoding:data,as:UTF8.self).contains("interfaceLanguage"))
         XCTAssertEqual(try Backup.parse(data),l)
     }
+
+    func testBackupSummaryMentionsManualAdjustmentsWhenPresent() throws {
+        var old = Ledger()
+        let a = try old.saveProject("Work")
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        try old.addAdjustment(TimeAdjustment(project: a, date: now, seconds: 1800), now: now)
+
+        let fresh = Ledger()
+        let en = AppLanguage.english.backupSummary(old: old, new: fresh)
+        let ko = AppLanguage.korean.backupSummary(old: old, new: fresh)
+        XCTAssertTrue(en.contains("adjustments 1 → 0"), "Unexpected EN summary: \(en)")
+        XCTAssertTrue(ko.contains("시간 조정 1건") && ko.contains("시간 조정 0건"), "Unexpected KO summary: \(ko)")
+    }
 }

@@ -502,4 +502,32 @@ final class TimeAdjustmentTests: XCTestCase {
         // Beta has its own independent 23h budget on that same day -> allowed.
         XCTAssertNoThrow(try ledger.addAdjustment(TimeAdjustment(project: b, date: dstDay, seconds: 10 * 3600), now: now, calendar: calendar))
     }
+
+    func testAverageSessionExcludesManualAdjustmentsAndAdjustmentOnlyPeriodsSurfaceRows() throws {
+        var ledger = Ledger()
+        let a = try ledger.saveProject("Alpha")
+        let day1 = date(12, 22, 10)
+        let day2 = date(12, 23, 10)
+        let now = date(12, 23, 15)
+
+        // One 30m session + one 2h manual addition on Dec 22 -> total = 2h 30m, average session MUST stay 30m.
+        try ledger.select(a, at: day1)
+        try ledger.finish(at: day1.addingTimeInterval(1800))
+        try ledger.addAdjustment(TimeAdjustment(project: a, date: day1, seconds: 7200, note: "Offline"), now: now, calendar: calendar)
+
+        let day1History = FocusHistory(sessions: ledger.sessions, adjustments: ledger.adjustments,
+                                       scope: .all, period: .day, anchor: day1, now: now, focusTime: now, calendar: calendar)
+        XCTAssertEqual(day1History.totals.seconds, 9000)
+        XCTAssertEqual(day1History.totals.count, 1)
+        XCTAssertEqual(day1History.average, 1800, accuracy: 0.01)
+
+        // Dec 23 has ONLY a manual adjustment -> rows empty, adjustmentRows non-empty, average 0.
+        try ledger.addAdjustment(TimeAdjustment(project: a, date: day2, seconds: 2400, note: "Reading"), now: now, calendar: calendar)
+        let day2History = FocusHistory(sessions: ledger.sessions, adjustments: ledger.adjustments,
+                                       scope: .all, period: .day, anchor: day2, now: now, focusTime: now, calendar: calendar)
+        XCTAssertTrue(day2History.rows.isEmpty)
+        XCTAssertEqual(day2History.adjustmentRows.count, 1)
+        XCTAssertEqual(day2History.totals.seconds, 2400)
+        XCTAssertEqual(day2History.average, 0)
+    }
 }
