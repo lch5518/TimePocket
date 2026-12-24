@@ -11,6 +11,7 @@ final class FocusStore: ObservableObject {
     @Published private(set) var recovery: Date?
     @Published var message: String?
     @Published var justSaved: UUID?
+    @Published private var pinned: HistoryScope?
     private var savedUntil = Date.distantPast
     private var uptime = ProcessInfo.processInfo.systemUptime
     // Device preferences are independent of focus records and shared backups.
@@ -174,6 +175,7 @@ final class FocusStore: ObservableObject {
 
     func select(_ id: UUID?, newName: String? = nil, start: Bool = true) throws {
         guard recovery == nil else { throw Problem(L10n.savePrevious) }
+        pinned = nil
         let stamp = Date()
         if newName == nil, let s = ledger.current, s.project == id, s.running,
            stamp < (ledger.focusEnd ?? .distantFuture) { return }
@@ -190,23 +192,33 @@ final class FocusStore: ObservableObject {
         if start && !parallel { hide() }
     }
 
+    /// Keeps global pause/resume, finish and History live controls focused on the timer just paused.
+    var controlled: ProjectTimer? {
+        if case .project(let id)? = pinned, let t = ledger.timer(for: id), t.session != nil, !t.running {
+            return t
+        }
+        return ledger.timers.first
+    }
+
     func toggle() throws {
-        guard let active = ledger.current else { return }
-        try toggle(active.project)
+        guard let timer = controlled, timer.session != nil else { return }
+        try toggle(timer.project)
     }
 
     func toggle(_ project: UUID?) throws {
         try change { try $0.toggleTimer(project, at: Date()) }
+        pinned = ledger.timer(for: project)?.session?.pause == .manual ? .project(project) : nil
     }
 
     func finish() throws {
-        guard let timer = ledger.timers.first else { return }
+        guard let timer = controlled else { return }
         try finish(timer.project)
     }
 
     func finish(_ project: UUID?) throws {
         guard let timer = ledger.timer(for: project) else { return }
         try change { try $0.finishTimer(project, at: Date()) }
+        if pinned == .project(project) { pinned = nil }
         guard let id = timer.session?.id, ledger.timer(for: project) == nil else { return }
         justSaved = id
         savedUntil = now.addingTimeInterval(4)

@@ -64,8 +64,8 @@ struct HistoryView: View {
                                      accentColor: accentColor, selectDay: selectDay,
                                      review: { state.reviewing = true }, edit: { edit = $0 })
                 }
-                if let active = store.ledger.current, store.recovery == nil {
-                    liveControls(active)
+                if let timer = store.controlled, let active = timer.session, store.recovery == nil {
+                    liveControls(timer, session: active)
                 }
             }
             .frame(minWidth: 520, maxWidth: .infinity, maxHeight: .infinity)
@@ -238,7 +238,7 @@ struct HistoryView: View {
         state.period = .day
     }
 
-    private func liveControls(_ session: Session) -> some View {
+    private func liveControls(_ timer: ProjectTimer, session: Session) -> some View {
         HStack(spacing: 12) {
             Image(systemName: session.running ? "flame.fill" : "pause.fill")
                 .foregroundStyle(session.running ? store.ledger.tintColor(for: session.project) : Color.secondary)
@@ -249,7 +249,7 @@ struct HistoryView: View {
                 Divider().frame(height: 15)
             }
             Text(store.ledger.name(session.project)).lineLimit(1)
-            Text(store.countdown ?? Clock.full(store.elapsed)).font(.headline).monospacedDigit().fixedSize()
+            Text(timer.clock(at: store.time, plan: store.ledger.plan)).font(.headline).monospacedDigit().fixedSize()
             Divider().frame(height: 15)
             Button { store.perform { try store.toggle(session.project) } } label: {
                 Label(session.running ? L10n.pause : L10n.resume, systemImage: session.running ? "pause.fill" : "play.fill")

@@ -71,7 +71,7 @@ The label shortens to fit next to a MacBook camera housing. Under an hour, it ca
 
 ## Run projects in parallel
 
-**Settings → General → Focus → Run projects in parallel** is on by default. Pause, resume or finish each project independently. The checkmark saves only the selected session. Scroll the list when there are four or more timers. The menu bar's current timer and shared shortcuts follow the most recently selected running timer.
+**Settings → General → Focus → Run projects in parallel** is on by default. Pause, resume or finish each project independently. The checkmark saves only the selected session. Scroll the list when there are four or more timers. The menu bar's current timer follows the most recently selected running timer. Pausing a timer keeps the shared Pause/Resume and Finish shortcuts—and the History bar—pinned to that paused timer until you resume it or select another project.
 
 To work on a single project at a time, reduce the list to one timer or fewer, then disable parallel projects. Clicking another project saves the current session and switches immediately. Reopen the popover within ten seconds to undo a switch.
 

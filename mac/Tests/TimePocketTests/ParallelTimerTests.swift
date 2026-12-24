@@ -222,4 +222,47 @@ extension ParallelTimerTests {
         XCTAssertEqual(sounds, 2)
         XCTAssertEqual(try db.load(), store.ledger)
     }
+
+    @MainActor
+    func testPauseShortcutAndControlledStayPinnedToPausedTimer() throws {
+        let db = try Database(url: nil)
+        let store = try FocusStore(db)
+        try store.select(nil, newName: "Alpha")
+        let a = try XCTUnwrap(store.ledger.projects.first?.id)
+        try store.select(nil, newName: "Beta")
+        let b = try XCTUnwrap(store.ledger.projects.last?.id)
+
+        XCTAssertEqual(store.ledger.runningCount, 2)
+        XCTAssertEqual(store.controlled?.project, b)
+
+        // Press 1: pauses B, promotes A in ledger, but keeps controlled pinned to paused B.
+        try store.toggle()
+        XCTAssertEqual(store.ledger.current?.project, a)
+        XCTAssertTrue(store.ledger.current?.running == true)
+        XCTAssertEqual(store.controlled?.project, b)
+        XCTAssertEqual(store.controlled?.running, false)
+
+        // Press 2: resumes B instead of pausing A.
+        try store.toggle()
+        XCTAssertEqual(store.ledger.runningCount, 2)
+        XCTAssertEqual(store.controlled?.project, b)
+        XCTAssertEqual(store.controlled?.running, true)
+
+        // Pause B again, then explicitly select already-running A -> pin clears to A.
+        try store.toggle()
+        XCTAssertEqual(store.controlled?.project, b)
+        try store.select(a)
+        XCTAssertEqual(store.controlled?.project, a)
+        XCTAssertEqual(store.controlled?.running, true)
+
+        // Now toggle pauses A, and finish saves paused A while leaving paused B intact.
+        try store.toggle()
+        XCTAssertEqual(store.controlled?.project, a)
+        XCTAssertEqual(store.controlled?.running, false)
+        try store.finish()
+        XCTAssertNil(store.ledger.timer(for: a))
+        XCTAssertEqual(store.controlled?.project, b)
+        XCTAssertEqual(store.controlled?.running, false)
+        try store.ledger.validate()
+    }
 }
