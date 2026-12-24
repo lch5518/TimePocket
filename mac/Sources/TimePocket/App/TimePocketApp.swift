@@ -14,10 +14,47 @@ enum TimePocketApp {
 }
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
+enum WindowHost {
+    @discardableResult
+    static func detach(from window: NSWindow, autosaveName: String = "") -> NSRect {
+        let frame = window.frame
+        if !autosaveName.isEmpty {
+            window.saveFrame(usingName: autosaveName)
+            window.setFrameAutosaveName("")
+        }
+        window.contentViewController = nil
+        window.contentView = NSView()
+        window.toolbar = nil
+        window.setFrame(frame, display: false)
+        return frame
+    }
+
+    static func attach(
+        _ controller: NSViewController,
+        to window: NSWindow,
+        frame: NSRect,
+        minSize: NSSize,
+        autosaveName: String = ""
+    ) {
+        if !autosaveName.isEmpty {
+            window.setFrameAutosaveName("")
+        }
+        window.contentViewController = controller
+        window.contentMinSize = minSize
+        window.layoutIfNeeded()
+        if !autosaveName.isEmpty {
+            window.setFrameAutosaveName(autosaveName)
+        }
+        window.setFrame(frame, display: true)
+    }
+}
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDelegate {
     private var store: FocusStore!
     private let updater = AppUpdater()
     private let settingsNav = SettingsNavigation()
+    private let historyState = HistoryViewState()
     private var item: NSStatusItem!
     private let popover = NSPopover()
     private var anchorWindow: NSPanel?
@@ -25,6 +62,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var clock: Timer?
     private var updateTimer: Timer?
     private var windows: [String:NSWindow] = [:]
+    private var savedFrames: [String:NSRect] = [:]
+    private var autosaveNames: [String:String] = [:]
     private var quitSource: DispatchSourceSignal?
     private var previous: NSRunningApplication?
     private var lastIcon: MenuBarIcon?
@@ -123,7 +162,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
     }
 
-    @objc private func tick() { store.tick() }
+    @objc private func tick() {
+        let now = Date()
+        guard store.needsTick(at: now) else { return }
+        store.tick(at: now)
+    }
     @objc private func checkUpdatesIfDue() { if !isDemo { updater.checkIfDue() } }
     @objc private func sleeping() { store.perform { try store.suspend(.sleep) } }
     @objc private func wake() {
@@ -209,6 +252,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     private func showPanel(click: CGPoint? = nil) {
         guard let button = item?.button, !popover.isShown else { return }
+        store.syncClock()
         let app = NSWorkspace.shared.frontmostApplication
         if app?.processIdentifier != ProcessInfo.processInfo.processIdentifier { previous = app }
         let pointer = click ?? NSEvent.mouseLocation
@@ -261,8 +305,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
     func popoverDidClose(_ notification: Notification) {
         guard !popover.isShown else { return }
+        popover.contentViewController = nil
         discardAnchor()
         previous = nil
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow,
+              let key = windows.first(where: { $0.value === window })?.key else { return }
+        let autosave = autosaveNames[key] ?? ""
+        savedFrames[key] = WindowHost.detach(from: window, autosaveName: autosave)
     }
 
     private func hotKey(_ value: String) {
@@ -304,17 +356,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
         let width: CGFloat
         if #available(macOS 26, *) { width = 770 } else { width = 580 }
-        present("settings",title:L10n.settings,size:NSSize(width:width,height:540), refresh:false,
-                content:PreferencesView(store:store,navigation:settingsNav,updater:updater))
+        present("settings", title: L10n.settings, size: NSSize(width: width, height: 540),
+                minSize: NSSize(width: width - 65, height: 430),
+                autosaveName: "TimePocket-settings") {
+            PreferencesView(store: self.store, navigation: self.settingsNav, updater: self.updater)
+        }
     }
     private func records(edit:UUID?) {
-        present("history",title:L10n.historyWindow,size:NSSize(width:1130,height:740),refresh:edit != nil,
-                content:HistoryView(store:store,edit:edit))
+        store.syncClock()
+        if let edit {
+            historyState.pendingEditID = edit
+        }
+        present("history", title: L10n.historyWindow, size: NSSize(width: 1130, height: 740),
+                minSize: NSSize(width: 790, height: 500),
+                autosaveName: "TimePocket-dashboard") {
+            HistoryView(store: self.store, state: self.historyState)
+        }
     }
     private func presentAdjustment(project: UUID?) {
         closePanel(restore: false)
+        store.syncClock()
         NSApp.activate(ignoringOtherApps: true)
         let size = NSSize(width: 450, height: 450)
+        let isNew = windows["adjust"] == nil
         let window = windows["adjust"] ?? NSWindow(
             contentRect: NSRect(origin: .zero, size: size),
             styleMask: [.titled, .closable],
@@ -323,24 +387,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         )
         window.title = L10n.adjustTime
         window.isReleasedWhenClosed = false
+        window.delegate = self
+        let previousOrigin = isNew ? nil : (savedFrames["adjust"]?.origin ?? window.frame.origin)
         let sheet = TimeAdjustmentSheet(store: store, initialProject: project, initialDate: nil) { [weak window] in
             window?.close()
         }
         window.contentViewController = NSHostingController(rootView: LanguageRoot(store: store, content: sheet))
         window.setContentSize(size)
-        if windows["adjust"] == nil {
+        if let previousOrigin {
+            window.setFrameOrigin(previousOrigin)
+        } else {
             window.center()
         }
         windows["adjust"] = window
         window.makeKeyAndOrderFront(nil)
     }
-    private func present<Content:View>(_ key: String, title: String, size: NSSize, refresh: Bool, content: Content) {
+    private func present<Content:View>(_ key: String, title: String, size: NSSize, minSize: NSSize,
+                                       autosaveName: String, content: () -> Content) {
         closePanel(restore:false)
         NSApp.activate(ignoringOtherApps:true)
-        if let window = windows[key], window.isVisible, !refresh || window.attachedSheet != nil {
+        if let window = windows[key], window.isVisible, window.contentViewController != nil {
             window.makeKeyAndOrderFront(nil)
             return
         }
+        let isNew = windows[key] == nil
         let window = windows[key] ?? NSWindow(contentRect:NSRect(origin:.zero,size:size),
             styleMask:[.titled,.closable,.resizable,.miniaturizable],backing:.buffered,defer:false)
         if #available(macOS 26, *) {
@@ -349,13 +419,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
         window.title = title
         window.isReleasedWhenClosed = false
-        window.contentViewController = NSHostingController(rootView:LanguageRoot(store:store,content:content))
-        window.contentMinSize = key == "history" ? NSSize(width: 790, height: 500) : NSSize(width:size.width-65,height:430)
-        if windows[key] == nil {
+        window.delegate = self
+        autosaveNames[key] = autosaveName
+        let host = NSHostingController(rootView: LanguageRoot(store: store, content: content()))
+        if isNew {
+            window.contentViewController = host
+            window.contentMinSize = minSize
             window.setContentSize(size)
             window.center()
             // Start with room for both columns, even after using the old compact list.
-            window.setFrameAutosaveName(key == "history" ? "TimePocket-dashboard" : "TimePocket-" + key)
+            window.setFrameAutosaveName(autosaveName)
+            savedFrames[key] = window.frame
+        } else {
+            let targetFrame = savedFrames[key] ?? window.frame
+            WindowHost.attach(host, to: window, frame: targetFrame, minSize: minSize, autosaveName: autosaveName)
         }
         windows[key] = window
         window.makeKeyAndOrderFront(nil)

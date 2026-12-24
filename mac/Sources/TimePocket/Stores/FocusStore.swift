@@ -81,6 +81,18 @@ final class FocusStore: ObservableObject {
         !iconOnly && recovery == nil && (menuBarTimeMode == .todayTotal || ledger.current?.running == true || ledger.plan.rest != nil)
     }
 
+    func needsTick(at date: Date = Date()) -> Bool {
+        let liveClock = ledger.runningCount > 0 || ledger.timers.contains { $0.rest != nil }
+        return liveClock || pending != nil || justSaved != nil || recovery != nil
+            || !Calendar.current.isDate(now, inSameDayAs: date)
+    }
+
+    func syncClock(at date: Date = Date(), uptime next: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+        guard !needsTick(at: date) else { return }
+        now = date
+        uptime = next
+    }
+
     func tick(at date: Date = Date(), uptime next: TimeInterval = ProcessInfo.processInfo.systemUptime) {
         let delta = date.timeIntervalSince(now)
         if ledger.current?.running == true, recovery == nil,

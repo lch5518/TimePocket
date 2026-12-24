@@ -1,47 +1,54 @@
 import SwiftUI
 
+@MainActor
+final class HistoryViewState: ObservableObject {
+    @Published var period: Period = .week
+    @Published var date: Date?
+    @Published var scope: HistoryScope = .all
+    @Published var reviewing = false
+    @Published var expanded = Set<UUID>()
+    @Published var pendingEditID: UUID?
+}
+
 struct HistoryView: View {
     @ObservedObject var store: FocusStore
-    @State private var period: Period = .week
-    @State private var date: Date?
-    @State private var scope: HistoryScope = .all
-    @State private var reviewing = false
-    @State private var expanded = Set<UUID>()
+    @ObservedObject var state: HistoryViewState
     @State private var edit: Session?
     @State private var delete: Session?
     @State private var adjusting = false
     @State private var deleteAdjustment: TimeAdjustment?
     @State private var error: String?
 
-    init(store: FocusStore, edit: UUID?) {
+    init(store: FocusStore, state: HistoryViewState) {
         self.store = store
-        _edit = State(initialValue: store.ledger.history.first { $0.id == edit })
+        self.state = state
+        _edit = State(initialValue: state.pendingEditID.flatMap { id in store.ledger.history.first { $0.id == id } })
     }
 
-    private var anchor: Date { date ?? store.now }
-    private var interval: DateInterval { period.range(anchor) }
+    private var anchor: Date { state.date ?? store.now }
+    private var interval: DateInterval { state.period.range(anchor) }
     private var language: AppLanguage { store.language }
     private var selectionName: String {
-        if case .project(let id) = scope { return store.ledger.name(id) }
+        if case .project(let id) = state.scope { return store.ledger.name(id) }
         return language.choose("All projects", "전체 프로젝트")
     }
     private var accentColor: Color {
-        if case .project(let id) = scope { return store.ledger.tintColor(for: id) }
+        if case .project(let id) = state.scope { return store.ledger.tintColor(for: id) }
         return .orange
     }
 
     private var selectedProject: UUID? {
-        if case .project(let id) = scope { return id }
+        if case .project(let id) = state.scope { return id }
         return store.ledger.visible.first?.id
     }
     private var initialAdjustmentDate: Date {
-        if period != .all && anchor <= store.now { return anchor }
+        if state.period != .all && anchor <= store.now { return anchor }
         return store.now
     }
 
     var body: some View {
         let history = FocusHistory(sessions: store.ledger.sessions, adjustments: store.ledger.adjustments,
-                                   scope: scope, period: period,
+                                   scope: state.scope, period: state.period,
                                    anchor: anchor, now: store.now, focusTime: store.time)
         NavigationSplitView {
             sidebar(history.allProjects)
@@ -49,13 +56,13 @@ struct HistoryView: View {
         } detail: {
             VStack(spacing: 0) {
                 header
-                if reviewing {
+                if state.reviewing {
                     review(history.rows, adjustments: history.adjustmentRows)
                 } else {
-                    HistoryDashboard(data: history, language: language, period: period, scope: $scope,
+                    HistoryDashboard(data: history, language: language, period: state.period, scope: $state.scope,
                                      ledger: store.ledger, time: store.time, canEdit: store.recovery == nil,
                                      accentColor: accentColor, selectDay: selectDay,
-                                     review: { reviewing = true }, edit: { edit = $0 })
+                                     review: { state.reviewing = true }, edit: { edit = $0 })
                 }
                 if let active = store.ledger.current, store.recovery == nil {
                     liveControls(active)
@@ -64,7 +71,7 @@ struct HistoryView: View {
             .frame(minWidth: 520, maxWidth: .infinity, maxHeight: .infinity)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Picker(L10n.period, selection: $period) {
+                    Picker(L10n.period, selection: $state.period) {
                         ForEach(Period.allCases) { p in Text(p.label).tag(p) }
                     }.pickerStyle(.segmented).labelsHidden().fixedSize().id(language)
                         .accessibilityLabel(L10n.period).accessibilityIdentifier("history.period")
@@ -73,12 +80,14 @@ struct HistoryView: View {
         }
         .navigationSplitViewStyle(.balanced)
         .frame(minWidth: 760, idealWidth: 1130, minHeight: 470, idealHeight: 740)
-        .onChange(of: period) { _, value in
-            if value == .all || value.range(anchor).start == value.range(store.now).start { date = nil }
+        .onAppear { applyPendingEdit(state.pendingEditID) }
+        .onChange(of: state.pendingEditID) { _, id in applyPendingEdit(id) }
+        .onChange(of: state.period) { _, value in
+            if value == .all || value.range(anchor).start == value.range(store.now).start { state.date = nil }
         }
         .onChange(of: store.ledger.projects) { _, projects in
-            if case .project(let id?) = scope, !projects.contains(where: { $0.id == id }) {
-                scope = .all
+            if case .project(let id?) = state.scope, !projects.contains(where: { $0.id == id }) {
+                state.scope = .all
             }
         }
         .sheet(item:$edit) { session in
@@ -115,8 +124,20 @@ struct HistoryView: View {
         } message: { Text(error ?? "") }
     }
 
+    private func applyPendingEdit(_ id: UUID?) {
+        guard let id else { return }
+        if let session = store.ledger.history.first(where: { $0.id == id }) {
+            edit = session
+        }
+        Task { @MainActor in
+            if state.pendingEditID == id {
+                state.pendingEditID = nil
+            }
+        }
+    }
+
     private func sidebar(_ totals: Totals) -> some View {
-        let selection = Binding<HistoryScope?>(get: { scope }, set: { if let value = $0 { scope = value } })
+        let selection = Binding<HistoryScope?>(get: { state.scope }, set: { if let value = $0 { state.scope = value } })
         let archived = store.ledger.projects.filter(\.archived)
         return VStack(spacing: 0) {
             List(selection: selection) {
@@ -174,17 +195,17 @@ struct HistoryView: View {
             tab(language.choose("Review", "회고"), review: true)
             Spacer(minLength: 0)
             HStack(spacing: 8) {
-                if period != .all {
+                if state.period != .all {
                     HStack(spacing: 2) {
                         Button { shift(-1) } label: {
                             Label(L10n.previous, systemImage: "chevron.left").frame(width: 26, height: 30)
                         }.help(L10n.previous)
-                        Text(period.title(anchor, language: language)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
+                        Text(state.period.title(anchor, language: language)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.8)
                         Button { shift(1) } label: {
                             Label(L10n.next, systemImage: "chevron.right").frame(width: 26, height: 30)
                         }.help(L10n.next).disabled(interval.end > store.now)
                     }.labelStyle(.iconOnly).pocketNavigation()
-                    Button(L10n.today) { date = nil }.pocketAction().disabled(date == nil)
+                    Button(L10n.today) { state.date = nil }.pocketAction().disabled(state.date == nil)
                 }
                 Button { adjusting = true } label: {
                     Label(L10n.adjustTime, systemImage: "clock.badge.plus")
@@ -195,8 +216,8 @@ struct HistoryView: View {
     }
 
     private func tab(_ name: String, review: Bool) -> some View {
-        let selected = reviewing == review
-        return Button { reviewing = review } label: {
+        let selected = state.reviewing == review
+        return Button { state.reviewing = review } label: {
             Text(name).font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(selected ? Color.primary : Color.secondary)
                 .padding(.vertical, 7)
@@ -208,13 +229,13 @@ struct HistoryView: View {
     }
 
     private func shift(_ step: Int) {
-        guard let next = Calendar.current.date(byAdding: period.unit, value: step, to: interval.start) else { return }
-        date = next >= period.range(store.now).start ? nil : next
+        guard let next = Calendar.current.date(byAdding: state.period.unit, value: step, to: interval.start) else { return }
+        state.date = next >= state.period.range(store.now).start ? nil : next
     }
 
     private func selectDay(_ day: Date) {
-        date = Calendar.current.isDate(day, inSameDayAs: store.now) ? nil : day
-        period = .day
+        state.date = Calendar.current.isDate(day, inSameDayAs: store.now) ? nil : day
+        state.period = .day
     }
 
     private func liveControls(_ session: Session) -> some View {
@@ -299,8 +320,8 @@ struct HistoryView: View {
 
     private func entry(_ session: Session) -> some View {
         let active = store.ledger.activeSessions.contains { $0.id == session.id }
-        let isExpanded = Binding(get: { expanded.contains(session.id) }, set: { open in
-            if open { expanded.insert(session.id) } else { expanded.remove(session.id) }
+        let isExpanded = Binding(get: { state.expanded.contains(session.id) }, set: { open in
+            if open { state.expanded.insert(session.id) } else { state.expanded.remove(session.id) }
         })
         return DisclosureGroup(isExpanded: isExpanded) {
             VStack(alignment:.leading,spacing:8) {

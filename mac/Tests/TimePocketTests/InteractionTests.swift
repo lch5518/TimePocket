@@ -1,3 +1,5 @@
+import AppKit
+import SwiftUI
 import XCTest
 @testable import TimePocket
 
@@ -75,5 +77,67 @@ final class InteractionTests: XCTestCase {
         XCTAssertEqual(try Backup.parse(Backup.export(l)).shortcuts[a.uuidString],key)
         l.shortcuts[b.uuidString] = key
         XCTAssertThrowsError(try Backup.export(l))
+    }
+
+    @MainActor
+    func testWindowHostReleasesClosedControllerAndPreservesFrame() throws {
+        let autosave = "TimePocket.test.windowHost.\(UUID().uuidString)"
+        defer { UserDefaults.standard.removeObject(forKey: "NSWindow Frame \(autosave)") }
+
+        let window = NSWindow(
+            contentRect: NSRect(x: 120, y: 140, width: 1130, height: 740),
+            styleMask: [.titled, .closable, .resizable, .miniaturizable],
+            backing: .buffered,
+            defer: false
+        )
+        if #available(macOS 26, *) {
+            window.styleMask.insert(.fullSizeContentView)
+            window.toolbarStyle = .unified
+        }
+        window.isReleasedWhenClosed = false
+
+        weak var weakFirstHost: NSHostingController<HistoryView>?
+        let db = try Database(url: nil)
+        let store = try FocusStore(db)
+        let historyState = HistoryViewState()
+        let savedFrame: NSRect = autoreleasepool {
+            let firstHost = NSHostingController(rootView: HistoryView(store: store, state: historyState))
+            weakFirstHost = firstHost
+            let resized = NSRect(x: 150, y: 160, width: 1300, height: 820)
+            WindowHost.attach(firstHost, to: window, frame: resized, minSize: NSSize(width: 790, height: 500), autosaveName: autosave)
+            window.layoutIfNeeded()
+            XCTAssertEqual(window.frame.size.width, 1300, accuracy: 1)
+            XCTAssertEqual(window.frame.size.height, 820, accuracy: 1)
+            return WindowHost.detach(from: window, autosaveName: autosave)
+        }
+        RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+
+        XCTAssertNil(window.contentViewController)
+        XCTAssertNil(weakFirstHost, "Closed window must release its SwiftUI hosting controller")
+        XCTAssertEqual(savedFrame.size.width, 1300, accuracy: 1)
+        XCTAssertEqual(savedFrame.size.height, 820, accuracy: 1)
+
+        let secondHost = NSHostingController(rootView: HistoryView(store: store, state: historyState))
+        WindowHost.attach(secondHost, to: window, frame: savedFrame, minSize: NSSize(width: 790, height: 500), autosaveName: autosave)
+        window.layoutIfNeeded()
+        XCTAssertEqual(window.frame.size.width, 1300, accuracy: 1)
+        XCTAssertEqual(window.frame.size.height, 820, accuracy: 1)
+    }
+
+    @MainActor
+    func testFocusStoreNeedsTickSkipsIdleSameDayAndWakesOnRunningOrMidnight() throws {
+        let db = try Database(url: nil)
+        let store = try FocusStore(db)
+        let now = store.now
+        XCTAssertFalse(store.needsTick(at: now.addingTimeInterval(1)))
+
+        let nextDay = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now))!
+        XCTAssertTrue(store.needsTick(at: nextDay))
+
+        try store.select(nil, newName: "Work")
+        XCTAssertTrue(store.needsTick(at: store.now.addingTimeInterval(1)))
+
+        try store.toggle()
+        XCTAssertFalse(store.needsTick(at: store.now.addingTimeInterval(1)))
     }
 }
