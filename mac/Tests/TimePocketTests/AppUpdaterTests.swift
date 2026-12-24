@@ -506,6 +506,56 @@ final class AppUpdaterTests: XCTestCase {
     }
 
     @MainActor
+    func testUpdaterDailyCheckRunsAgainAfterTwentyFourHoursAndNavigationSelectsGeneral() async throws {
+        let suiteName = "app.timepocket.tests.updater.daily.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        var now = Date(timeIntervalSince1970: 1_800_000_000)
+        let fetchCount = LockedBox(0)
+        let releasesData = sampleReleasesJSON()
+
+        let updater = AppUpdater(
+            currentVersion: AppVersion(1, 4, 0),
+            defaults: defaults,
+            bundleURL: FileManager.default.temporaryDirectory.appendingPathComponent("Time Pocket.app"),
+            fetchData: { _ in
+                fetchCount.withLock { $0 += 1 }
+                return releasesData
+            },
+            nowProvider: { now }
+        )
+
+        updater.checkIfDue()
+        try await waitUntil {
+            if case .upToDate = updater.state { return true }
+            return false
+        }
+        XCTAssertEqual(fetchCount.value, 1)
+
+        // Just before 24 hours: throttled
+        now = now.addingTimeInterval(AppUpdater.checkInterval - 60)
+        updater.checkIfDue()
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(fetchCount.value, 1)
+
+        // Past 24 hours: hourly timer's checkIfDue triggers a fresh check
+        now = now.addingTimeInterval(120)
+        updater.checkIfDue()
+        try await waitUntil { fetchCount.value == 2 }
+        XCTAssertEqual(fetchCount.value, 2)
+
+        // Settings navigation switches back to General when Check for Updates is triggered from another tab
+        let nav = SettingsNavigation()
+        let projectID = UUID()
+        nav.showProject(projectID)
+        XCTAssertEqual(nav.tab, 1)
+        XCTAssertEqual(nav.editingProjectID, projectID)
+        nav.showGeneral()
+        XCTAssertEqual(nav.tab, 0)
+    }
+
+    @MainActor
     private func waitUntil(timeout: Duration = .seconds(3), condition: @MainActor () -> Bool) async throws {
         let deadline = ContinuousClock.now + timeout
         while !condition() {

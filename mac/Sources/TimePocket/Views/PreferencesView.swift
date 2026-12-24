@@ -2,10 +2,30 @@ import SwiftUI
 import ServiceManagement
 import UniformTypeIdentifiers
 
+@MainActor
+final class SettingsNavigation: ObservableObject {
+    @Published var tab: Int
+    @Published var editingProjectID: UUID?
+
+    init(tab: Int = 0, editingProjectID: UUID? = nil) {
+        self.tab = tab
+        self.editingProjectID = editingProjectID
+    }
+
+    func showGeneral() {
+        tab = 0
+    }
+
+    func showProject(_ id: UUID) {
+        tab = 1
+        editingProjectID = id
+    }
+}
+
 struct PreferencesView: View {
     @ObservedObject var store: FocusStore
+    @ObservedObject var navigation: SettingsNavigation
     private let updater: AppUpdater?
-    @State private var tab: Int
     @State private var editing: Project?
     @State private var name = ""
     @State private var pickedColor: ProjectColor?
@@ -15,18 +35,18 @@ struct PreferencesView: View {
     @State private var login = SMAppService.mainApp.status
     @Environment(\.controlActiveState) private var activity
 
-    init(store: FocusStore, project: UUID?, updater: AppUpdater? = nil) {
+    init(store: FocusStore, navigation: SettingsNavigation, updater: AppUpdater? = nil) {
         self.store = store
+        self.navigation = navigation
         self.updater = updater
-        _tab = State(initialValue:project == nil ? 0 : 1)
-        let p = store.ledger.projects.first { $0.id == project }
-        _editing = State(initialValue:p)
-        _name = State(initialValue:p?.name ?? "")
+        let p = navigation.editingProjectID.flatMap { id in store.ledger.projects.first { $0.id == id } }
+        _editing = State(initialValue: p)
+        _name = State(initialValue: p?.name ?? "")
     }
     @ViewBuilder private var sections: some View {
         #if compiler(>=6.2)
         if #available(macOS 26, *) {
-            TabView(selection: $tab) {
+            TabView(selection: $navigation.tab) {
                 Tab(L10n.general, systemImage: "gearshape", value: 0) { general }
                 Tab(L10n.pomodoro, systemImage: "timer", value: 4) { pomodoro }
                 Tab(L10n.projects, systemImage: "folder", value: 1) { projects }
@@ -44,7 +64,7 @@ struct PreferencesView: View {
     }
 
     private var standardTabs: some View {
-        TabView(selection:$tab) {
+        TabView(selection: $navigation.tab) {
             general.tabItem { Label(L10n.general,systemImage:"gearshape") }.tag(0)
             pomodoro.tabItem { Label(L10n.pomodoro,systemImage:"timer") }.tag(4)
             projects.tabItem { Label(L10n.projects,systemImage:"folder") }.tag(1)
@@ -56,6 +76,8 @@ struct PreferencesView: View {
     var body: some View {
         sections
         .frame(minWidth:500,idealWidth:580,minHeight:420,idealHeight:520)
+        .onAppear { applyRequestedProject(navigation.editingProjectID) }
+        .onChange(of: navigation.editingProjectID) { _, id in applyRequestedProject(id) }
         .onChange(of:activity) { _,_ in login = SMAppService.mainApp.status }
         .alert(L10n.settingsFailure,isPresented: Binding(get:{ problem != nil },set:{ if !$0 { problem=nil } })) {
             Button(L10n.ok) {}
@@ -78,6 +100,20 @@ struct PreferencesView: View {
         do { try action() } catch { problem = error.localizedDescription }
     }
 
+    private func applyRequestedProject(_ id: UUID?) {
+        guard let id else { return }
+        if let p = store.ledger.projects.first(where: { $0.id == id }) {
+            editing = p
+            name = p.name
+            pickedColor = nil
+        }
+        Task { @MainActor in
+            if navigation.editingProjectID == id {
+                navigation.editingProjectID = nil
+            }
+        }
+    }
+
     private var general: some View {
         Form {
             Section {
@@ -88,6 +124,13 @@ struct PreferencesView: View {
                 }
                 .pickerStyle(.menu)
                 .accessibilityIdentifier("preferences.language")
+            }
+            if let updater {
+                SoftwareUpdateSection(updater: updater, language: store.language, recoveryActive: store.recovery != nil)
+            } else {
+                Section {
+                    LabeledContent("Time Pocket for Mac", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.4.0")
+                }
             }
             Section(L10n.menuBar) {
                 Toggle(L10n.iconOnly, isOn:$store.iconOnly)
@@ -125,13 +168,6 @@ struct PreferencesView: View {
                 LabeledContent(L10n.sleep,value:L10n.autoPause)
                 LabeledContent(L10n.lock,value:L10n.keepTiming)
                 if !store.parallel { LabeledContent(L10n.undoSwitch,value:L10n.withinTen) }
-            }
-            if let updater {
-                SoftwareUpdateSection(updater: updater, language: store.language, recoveryActive: store.recovery != nil)
-            } else {
-                Section {
-                    LabeledContent("Time Pocket for Mac", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.4.0")
-                }
             }
             Section {
                 Button(L10n.quit) { NSApp.terminate(nil) }

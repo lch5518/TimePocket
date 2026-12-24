@@ -17,11 +17,13 @@ enum TimePocketApp {
 final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     private var store: FocusStore!
     private let updater = AppUpdater()
+    private let settingsNav = SettingsNavigation()
     private var item: NSStatusItem!
     private let popover = NSPopover()
     private var anchorWindow: NSPanel?
     private let keys = HotKeys()
     private var clock: Timer?
+    private var updateTimer: Timer?
     private var windows: [String:NSWindow] = [:]
     private var quitSource: DispatchSourceSignal?
     private var previous: NSRunningApplication?
@@ -114,10 +116,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
                 self?.updater.checkIfDue()
             }
+            let daily = Timer(timeInterval: 3600, target: self, selector: #selector(checkUpdatesIfDue), userInfo: nil, repeats: true)
+            daily.tolerance = 120
+            updateTimer = daily
+            RunLoop.main.add(daily, forMode: .common)
         }
     }
 
     @objc private func tick() { store.tick() }
+    @objc private func checkUpdatesIfDue() { if !isDemo { updater.checkIfDue() } }
     @objc private func sleeping() { store.perform { try store.suspend(.sleep) } }
     @objc private func wake() {
         if store.ledger.current?.running == true && store.recovery == nil { store.requireReview() }
@@ -286,15 +293,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
     @objc private func openSettings() { settings(project:nil) }
     @objc private func checkForUpdates() {
+        settingsNav.showGeneral()
         settings(project: nil)
         updater.checkForUpdates(userInitiated: true)
     }
     @objc private func openRecords() { records(edit:nil) }
     private func settings(project:UUID?) {
+        if let project {
+            settingsNav.showProject(project)
+        }
         let width: CGFloat
         if #available(macOS 26, *) { width = 770 } else { width = 580 }
-        present("settings",title:L10n.settings,size:NSSize(width:width,height:540), refresh:project != nil,
-                content:PreferencesView(store:store,project:project,updater:updater))
+        present("settings",title:L10n.settings,size:NSSize(width:width,height:540), refresh:false,
+                content:PreferencesView(store:store,navigation:settingsNav,updater:updater))
     }
     private func records(edit:UUID?) {
         present("history",title:L10n.historyWindow,size:NSSize(width:1130,height:740),refresh:edit != nil,
@@ -361,6 +372,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
     func applicationWillTerminate(_ notification: Notification) {
         clock?.invalidate()
+        updateTimer?.invalidate()
         keys.clear()
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         DistributedNotificationCenter.default().removeObserver(self)
