@@ -294,10 +294,29 @@ struct HistoryView: View {
         }
     }
 
+    @ViewBuilder private func projectBadge(_ id: UUID?) -> some View {
+        if id == nil {
+            Image(systemName: "tray")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .frame(width: 12)
+                .accessibilityHidden(true)
+        } else {
+            Circle()
+                .fill(store.ledger.tintColor(for: id))
+                .frame(width: 8, height: 8)
+                .frame(width: 12)
+                .accessibilityHidden(true)
+        }
+    }
+
     private func adjustmentEntry(_ item: TimeAdjustment) -> some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(store.ledger.name(item.project)).lineLimit(1).fontWeight(.medium)
+                HStack(spacing: 6) {
+                    projectBadge(item.project)
+                    Text(store.ledger.name(item.project)).lineLimit(1).fontWeight(.medium)
+                }
                 Text(item.date.formatted(.dateTime.year().month().day().locale(language.locale)))
                     .font(.caption).foregroundStyle(.secondary)
                 if !item.note.isEmpty {
@@ -339,7 +358,10 @@ struct HistoryView: View {
         } label: {
             HStack {
                 VStack(alignment:.leading,spacing:4) {
-                    Text(store.ledger.name(session.project)).lineLimit(1).fontWeight(.medium)
+                    HStack(spacing: 6) {
+                        projectBadge(session.project)
+                        Text(store.ledger.name(session.project)).lineLimit(1).fontWeight(.medium)
+                    }
                     Text(stamp(session.spans[0].start)).font(.caption).foregroundStyle(.secondary)
                     if !isExpanded.wrappedValue && !session.note.isEmpty { Text(session.note).lineLimit(1).foregroundStyle(.secondary) }
                 }

@@ -81,6 +81,10 @@ struct PocketView: View {
                         if let n = store.today.byProject[nil] { Text(Clock.brief(n)).monospacedDigit() }
                     }.font(.callout).foregroundStyle(.secondary).padding(.horizontal, 6).frame(maxWidth:.infinity,minHeight:34).contentShape(Rectangle())
                 }.buttonStyle(.plain)
+                .contextMenu {
+                    Button(L10n.adjustTimeMenu, systemImage: "clock.badge.plus") { store.adjust(nil) }
+                        .disabled(store.recovery != nil)
+                }
             }
         }
         .padding(.horizontal,16).padding(.top,12).padding(.bottom,7)

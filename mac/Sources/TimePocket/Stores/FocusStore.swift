@@ -221,7 +221,7 @@ final class FocusStore: ObservableObject {
         if pinned == .project(project) { pinned = nil }
         guard let id = timer.session?.id, ledger.timer(for: project) == nil else { return }
         justSaved = id
-        savedUntil = now.addingTimeInterval(4)
+        savedUntil = now.addingTimeInterval(10)
     }
 
     func undo() throws {

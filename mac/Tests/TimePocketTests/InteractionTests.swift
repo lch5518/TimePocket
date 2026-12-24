@@ -139,5 +139,14 @@ final class InteractionTests: XCTestCase {
 
         try store.toggle()
         XCTAssertFalse(store.needsTick(at: store.now.addingTimeInterval(1)))
+
+        // Saved banner stays visible for 10 seconds before expiring on tick.
+        try store.finish()
+        XCTAssertNotNil(store.justSaved)
+        let savedAt = store.now
+        store.tick(at: savedAt.addingTimeInterval(6), uptime: ProcessInfo.processInfo.systemUptime + 6)
+        XCTAssertNotNil(store.justSaved)
+        store.tick(at: savedAt.addingTimeInterval(10.1), uptime: ProcessInfo.processInfo.systemUptime + 10.1)
+        XCTAssertNil(store.justSaved)
     }
 }

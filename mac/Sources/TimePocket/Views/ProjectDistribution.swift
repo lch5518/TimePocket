@@ -25,57 +25,62 @@ struct ProjectDistribution: View {
 
     var body: some View {
         let projects = shares
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(language.choose("Project share", "프로젝트 비중")).font(.headline)
-                if totals.projectSeconds > totals.seconds + 0.01 {
-                    Image(systemName: "info.circle").foregroundStyle(.secondary).help(L10n.overlapHint)
+        GeometryReader { card in
+            let maxLegendRows = max(3, Int((card.size.height - 152) / 22))
+            let legendHeight = CGFloat(min(projects.count, maxLegendRows)) * 22
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text(language.choose("Project share", "프로젝트 비중")).font(.headline)
+                    if totals.projectSeconds > totals.seconds + 0.01 {
+                        Image(systemName: "info.circle").foregroundStyle(.secondary).help(L10n.overlapHint)
+                    }
+                }
+                GeometryReader { proxy in
+                    let diameter = min(proxy.size.width, proxy.size.height)
+                    ZStack {
+                        if projects.isEmpty {
+                            Circle().strokeBorder(Color.primary.opacity(0.10), lineWidth: 16)
+                        } else {
+                            Chart(projects) { item in
+                                SectorMark(angle: .value(L10n.byProject, item.seconds),
+                                           innerRadius: .ratio(0.76), angularInset: projects.count == 1 ? 0 : 1.2)
+                                    .cornerRadius(3)
+                                    .foregroundStyle(item.color)
+                                    .opacity(scope.includes(item.id) ? 1 : 0.24)
+                                    .accessibilityLabel(item.name)
+                                    .accessibilityValue(percentage(item.seconds))
+                            }.chartLegend(.hidden)
+                        }
+                        center.frame(width: diameter * 0.64).allowsHitTesting(false)
+                    }.frame(width: proxy.size.width, height: proxy.size.height)
+                }.frame(maxWidth: .infinity, maxHeight: .infinity)
+                if !projects.isEmpty {
+                    ScrollView {
+                        VStack(spacing: 0) {
+                            ForEach(projects) { item in
+                                Button {
+                                    let project = HistoryScope.project(item.id)
+                                    scope = scope == project ? .all : project
+                                } label: {
+                                    HStack(spacing: 6) {
+                                        Circle().fill(item.color).frame(width: 8, height: 8)
+                                        Text(item.name).lineLimit(1)
+                                        if scope == .project(item.id) {
+                                            Image(systemName: "checkmark").font(.caption)
+                                        }
+                                        Spacer(minLength: 0)
+                                        Text(Clock.brief(item.seconds, language: language))
+                                            .foregroundStyle(.secondary).fixedSize()
+                                        Text(percentage(item.seconds)).fontWeight(.medium).frame(width: 40, alignment: .trailing)
+                                    }.font(.callout).monospacedDigit().frame(height: 22).contentShape(Rectangle())
+                                }.buttonStyle(.plain).help(item.name + " · " + Clock.full(item.seconds))
+                                    .accessibilityAddTraits(scope == .project(item.id) ? .isSelected : [])
+                            }
+                        }
+                    }.frame(height: legendHeight).scrollBounceBehavior(.basedOnSize)
                 }
             }
-            GeometryReader { proxy in
-                let diameter = min(proxy.size.width, proxy.size.height)
-                ZStack {
-                    if projects.isEmpty {
-                        Circle().strokeBorder(Color.primary.opacity(0.10), lineWidth: 16)
-                    } else {
-                        Chart(projects) { item in
-                            SectorMark(angle: .value(L10n.byProject, item.seconds),
-                                       innerRadius: .ratio(0.76), angularInset: projects.count == 1 ? 0 : 1.2)
-                                .cornerRadius(3)
-                                .foregroundStyle(item.color)
-                                .opacity(scope.includes(item.id) ? 1 : 0.24)
-                                .accessibilityLabel(item.name)
-                                .accessibilityValue(percentage(item.seconds))
-                        }.chartLegend(.hidden)
-                    }
-                    center.frame(width: diameter * 0.64).allowsHitTesting(false)
-                }.frame(width: proxy.size.width, height: proxy.size.height)
-            }.frame(maxWidth: .infinity, maxHeight: .infinity)
-            if !projects.isEmpty {
-                ScrollView {
-                    VStack(spacing: 0) {
-                        ForEach(projects) { item in
-                            Button {
-                                let project = HistoryScope.project(item.id)
-                                scope = scope == project ? .all : project
-                            } label: {
-                                HStack(spacing: 6) {
-                                    Circle().fill(item.color).frame(width: 8, height: 8)
-                                    Text(item.name).lineLimit(1)
-                                    if scope == .project(item.id) {
-                                        Image(systemName: "checkmark").font(.caption)
-                                    }
-                                    Spacer(minLength: 0)
-                                    Text(Clock.brief(item.seconds, language: language))
-                                        .foregroundStyle(.secondary).fixedSize()
-                                    Text(percentage(item.seconds)).fontWeight(.medium).frame(width: 40, alignment: .trailing)
-                                }.font(.callout).monospacedDigit().frame(height: 22).contentShape(Rectangle())
-                            }.buttonStyle(.plain).help(item.name + " · " + Clock.full(item.seconds))
-                                .accessibilityAddTraits(scope == .project(item.id) ? .isSelected : [])
-                        }
-                    }
-                }.frame(height: CGFloat(min(projects.count, 3)) * 22).scrollBounceBehavior(.basedOnSize)
-            }
+            .frame(width: card.size.width, height: card.size.height, alignment: .topLeading)
         }
     }
 
