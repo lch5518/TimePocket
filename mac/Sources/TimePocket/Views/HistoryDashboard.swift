@@ -59,8 +59,8 @@ struct HistoryDashboard: View {
             Text(brief(data.totals.seconds))
                 .font(.system(size: 44, weight: .bold, design: .rounded)).monospacedDigit()
                 .lineLimit(1).minimumScaleFactor(0.54).help(Clock.full(data.totals.seconds))
-            if let previous = data.previous {
-                comparison(previous).padding(.top, 6)
+            if data.hasPriorHistory, let baseline = data.isPartialPeriod ? data.previousPace : data.previous {
+                comparison(baseline, partial: data.isPartialPeriod).padding(.top, 6)
             }
             Spacer(minLength: 18)
             Divider()
@@ -86,14 +86,24 @@ struct HistoryDashboard: View {
         }.lineLimit(1).minimumScaleFactor(0.7).frame(maxWidth: .infinity)
     }
 
-    private func comparison(_ previous: TimeInterval) -> some View {
+    private func comparison(_ previous: TimeInterval, partial: Bool) -> some View {
         let difference = Int(data.totals.seconds) - Int(previous)
         let label: String
         switch period {
-        case .day: label = language.choose("vs. previous day", "전날 대비")
-        case .week: label = language.choose("vs. previous week", "지난주 대비")
-        case .month: label = language.choose("vs. previous month", "지난달 대비")
-        case .all: label = ""
+        case .day:
+            label = partial
+                ? language.choose("vs. yesterday to now", "어제 동시간 대비")
+                : language.choose("vs. previous day", "전날 대비")
+        case .week:
+            label = partial
+                ? language.choose("vs. last week to now", "지난주 동시간 대비")
+                : language.choose("vs. previous week", "지난주 대비")
+        case .month:
+            label = partial
+                ? language.choose("vs. last month to now", "지난달 동시간 대비")
+                : language.choose("vs. previous month", "지난달 대비")
+        case .all:
+            label = ""
         }
         let delta = (difference > 0 ? "+" : difference < 0 ? "−" : "") + brief(Double(abs(difference)))
         return HStack(spacing: 6) {

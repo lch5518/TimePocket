@@ -30,6 +30,9 @@ struct FocusHistory {
     let totals: Totals
     let allProjects: Totals
     let previous: TimeInterval?
+    let previousPace: TimeInterval?
+    let isPartialPeriod: Bool
+    let hasPriorHistory: Bool
     let lifetime: TimeInterval
     let days: [FocusDay]
 
@@ -60,11 +63,25 @@ struct FocusHistory {
         totals = summary
         allProjects = scope == .all ? summary : Totals(sessions, now: focusTime, range: interval, adjustments: adjustments, calendar: calendar)
         lifetime = Totals(selected, now: focusTime, range: Period.all.range(now), adjustments: selectedAdjustments, calendar: calendar).seconds
+        let partial = period != .all && now >= interval.start && now < interval.end
+        isPartialPeriod = partial
+        hasPriorHistory = selected.contains { ($0.spans.first?.start ?? .distantFuture) < interval.start }
+            || selectedAdjustments.contains { $0.date < interval.start }
         if period == .all {
             previous = nil
+            previousPace = nil
         } else {
             let prior = period.range(interval.start.addingTimeInterval(-1), calendar: calendar)
-            previous = Totals(selected, now: focusTime, range: prior, adjustments: selectedAdjustments, calendar: calendar).seconds
+            let fullPrevious = Totals(selected, now: focusTime, range: prior, adjustments: selectedAdjustments, calendar: calendar).seconds
+            previous = fullPrevious
+            if partial {
+                let shifted = calendar.date(byAdding: period.unit, value: -1, to: now) ?? prior.end
+                let priorCutoff = min(prior.end, max(prior.start, shifted))
+                let paceRange = DateInterval(start: prior.start, end: priorCutoff)
+                previousPace = Totals(selected, now: focusTime, range: paceRange, adjustments: selectedAdjustments, calendar: calendar).seconds
+            } else {
+                previousPace = fullPrevious
+            }
         }
 
         let monday = Period.week.range(now, calendar: calendar).start

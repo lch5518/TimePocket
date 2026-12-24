@@ -96,4 +96,30 @@ final class FocusHistoryTests: XCTestCase {
                                 now: now, focusTime: now, calendar: santiago)
         XCTAssertEqual(data.days.suffix(4).map(\.seconds), [3600, 7200, 10800, 3600])
     }
+
+    func testInProgressPeriodComparesAgainstSamePointInPriorPeriod() {
+        // Last week (Mon Dec 14 .. Sun Dec 20, 2026): 2h on Monday morning (09:00–11:00) + 28h Tue–Fri = 30h total.
+        // This week (Mon Dec 21, 2026 at 11:00): 2h 20m worked so far (08:40–11:00).
+        let lastMon = Session(project: project, spans: [Span(start: date(12, 14, 9), end: date(12, 14, 11))])
+        let lastTue = Session(project: project, spans: [Span(start: date(12, 15, 9), end: date(12, 15, 19))])
+        let lastWed = Session(project: project, spans: [Span(start: date(12, 16, 9), end: date(12, 16, 19))])
+        let lastThu = Session(project: project, spans: [Span(start: date(12, 17, 9), end: date(12, 17, 17))])
+        let thisMon = Session(project: project, spans: [
+            Span(start: calendar.date(from: DateComponents(year: 2026, month: 12, day: 21, hour: 8, minute: 40))!,
+                 end: date(12, 21, 11))
+        ])
+
+        let monday11 = date(12, 21, 11)
+        let currentWeek = report([lastMon, lastTue, lastWed, lastThu, thisMon], .week, now: monday11)
+        XCTAssertTrue(currentWeek.isPartialPeriod)
+        XCTAssertTrue(currentWeek.hasPriorHistory)
+        XCTAssertEqual(currentWeek.previous, 30 * 3600)     // Full prior week stays 30h
+        XCTAssertEqual(currentWeek.previousPace, 2 * 3600)  // Same point last Monday 11:00 is 2h (+20m pace, NOT -27h 40m!)
+
+        // Navigating back to last week (a completed past period) compares full week against full prior week.
+        let completedLastWeek = report([lastMon, lastTue, lastWed, lastThu, thisMon], .week, now: monday11, anchor: date(12, 15, 12))
+        XCTAssertFalse(completedLastWeek.isPartialPeriod)
+        XCTAssertFalse(completedLastWeek.hasPriorHistory)
+        XCTAssertEqual(completedLastWeek.previousPace, completedLastWeek.previous)
+    }
 }
