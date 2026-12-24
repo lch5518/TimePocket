@@ -28,6 +28,8 @@ struct FocusControls: View {
                         .accessibilityLabel(L10n.focus)
                         .padding(.top, 4)
                 }
+                ActiveSessionNoteField(store: store, session: session)
+                    .padding(.top, 6)
                 actions {
                     Button {
                         store.perform { try store.toggle(session.project) }
@@ -122,5 +124,44 @@ struct FocusControls: View {
             .font(.body.weight(.medium)).lineLimit(1).minimumScaleFactor(0.85)
             .controlSize(.large).buttonBorderShape(.capsule)
             .pocketActionGroup().padding(.top, 10)
+    }
+}
+
+struct ActiveSessionNoteField: View {
+    @ObservedObject var store: FocusStore
+    let session: Session
+    var compact: Bool = false
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "note.text")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            TextField(
+                L10n.activeNotePlaceholder,
+                text: Binding(
+                    get: { store.draftNote(for: session) },
+                    set: { store.stageNote($0, for: session) }
+                )
+            )
+            .textFieldStyle(.plain)
+            .font(compact ? .caption : .callout)
+            .focused($focused)
+            .onSubmit {
+                store.flushStagedNote(for: session)
+                focused = false
+            }
+            .onChange(of: focused) { _, isFocused in
+                if !isFocused {
+                    store.flushStagedNote(for: session)
+                }
+            }
+            .accessibilityLabel(L10n.note)
+        }
+        .padding(.horizontal, compact ? 6 : 8)
+        .padding(.vertical, compact ? 3 : 5)
+        .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
     }
 }

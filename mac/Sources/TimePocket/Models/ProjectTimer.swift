@@ -170,4 +170,32 @@ extension Ledger {
             install(values, at: now)
         }
     }
+
+    /// Updates the note on an active (running or paused) session.
+    mutating func setActiveNote(_ note: String, for project: UUID?) {
+        let clean = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        if current?.project == project, current != nil {
+            current?.note = clean
+            return
+        }
+        guard var extra = additional,
+              let index = extra.firstIndex(where: { $0.session?.project == project }) else { return }
+        extra[index].session?.note = clean
+        additional = extra
+    }
+
+    /// Finishes every other active project timer and focuses solely on `project`.
+    mutating func switchTo(_ project: UUID?, at date: Date) throws {
+        guard project == nil || visible.contains(where: { $0.id == project }) else {
+            throw Problem(L10n.unavailable)
+        }
+        for other in timers where other.project != project {
+            try finishTimer(other.project, at: date)
+        }
+        if parallelEnabled == false {
+            _ = try select(project, at: date)
+        } else {
+            try startAlongside(project, at: date)
+        }
+    }
 }

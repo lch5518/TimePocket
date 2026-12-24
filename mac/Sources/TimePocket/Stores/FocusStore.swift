@@ -13,6 +13,7 @@ final class FocusStore: ObservableObject {
     @Published var message: String?
     @Published var justSaved: UUID?
     @Published private var pinned: HistoryScope?
+    private var stagedNotes: [UUID: String] = [:]
     private var awaySince: Date?
     private var savedUntil = Date.distantPast
     private var uptime = ProcessInfo.processInfo.systemUptime
@@ -132,6 +133,7 @@ final class FocusStore: ObservableObject {
         if recovery == nil, let end = ledger.nextDeadline, date >= end {
             do {
                 var state = ledger
+                applyStagedNotes(to: &state)
                 try state.advanceTimers(at: date)
                 try commit(state, at: date, uptime: next)
                 if ledger.runningCount == 0 {
@@ -182,6 +184,8 @@ final class FocusStore: ObservableObject {
         let newBreaks = proposed.timers.compactMap(\.rest).filter { !previousBreaks.contains($0) }
         let beganBreak = !newBreaks.isEmpty
         let enabledPomodoro = !ledger.plan.enabled && proposed.plan.enabled
+        let activeSessionIDs = Set(proposed.activeSessions.map(\.id))
+        stagedNotes = stagedNotes.filter { activeSessionIDs.contains($0.key) }
         ledger = proposed
         if invalidateUndo { pending = nil; justSaved = nil }
         now = date
@@ -258,6 +262,44 @@ final class FocusStore: ObservableObject {
         catch { message = error.localizedDescription; reveal() }
     }
 
+    func draftNote(for session: Session) -> String {
+        stagedNotes[session.id] ?? session.note
+    }
+
+    func stageNote(_ text: String, for session: Session) {
+        stagedNotes[session.id] = text
+        objectWillChange.send()
+    }
+
+    private func applyStagedNotes(to state: inout Ledger) {
+        guard !stagedNotes.isEmpty else { return }
+        for active in state.activeSessions {
+            if let staged = stagedNotes[active.id] {
+                state.setActiveNote(staged, for: active.project)
+            }
+        }
+    }
+
+    func flushStagedNote(for session: Session) {
+        guard let staged = stagedNotes[session.id] else { return }
+        let clean = staged.trimmingCharacters(in: .whitespacesAndNewlines)
+        stagedNotes.removeValue(forKey: session.id)
+        guard ledger.timer(for: session.project)?.session?.note != clean else { return }
+        perform {
+            try change { $0.setActiveNote(clean, for: session.project) }
+        }
+    }
+
+    func switchTo(_ id: UUID?) throws {
+        guard recovery == nil else { throw Problem(L10n.savePrevious) }
+        pinned = nil
+        let stamp = Date()
+        var next = ledger
+        applyStagedNotes(to: &next)
+        try next.switchTo(id, at: stamp)
+        try commit(next)
+    }
+
     func select(_ id: UUID?, newName: String? = nil, start: Bool = true) throws {
         guard recovery == nil else { throw Problem(L10n.savePrevious) }
         pinned = nil
@@ -265,6 +307,7 @@ final class FocusStore: ObservableObject {
         if newName == nil, let s = ledger.current, s.project == id, s.running,
            stamp < (ledger.focusEnd ?? .distantFuture) { return }
         var next = ledger
+        applyStagedNotes(to: &next)
         var target = id
         if let newName { target = try next.saveProject(newName) }
         var undo: SwitchUndo?
@@ -302,7 +345,10 @@ final class FocusStore: ObservableObject {
 
     func finish(_ project: UUID?) throws {
         guard let timer = ledger.timer(for: project) else { return }
-        try change { try $0.finishTimer(project, at: Date()) }
+        try change {
+            applyStagedNotes(to: &$0)
+            try $0.finishTimer(project, at: Date())
+        }
         if pinned == .project(project) { pinned = nil }
         guard let id = timer.session?.id, ledger.timer(for: project) == nil else { return }
         justSaved = id
@@ -326,7 +372,12 @@ final class FocusStore: ObservableObject {
         awaySince = nil
         idleNotice = nil
         guard ledger.current?.running == true, recovery == nil else { return }
-        do { try change { try $0.suspendAll(reason, at: Date()) } }
+        do {
+            try change {
+                applyStagedNotes(to: &$0)
+                try $0.suspendAll(reason, at: Date())
+            }
+        }
         catch {
             recovery = now
             throw error

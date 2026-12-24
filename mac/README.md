@@ -71,7 +71,7 @@ The label shortens to fit next to a MacBook camera housing. Under an hour, it ca
 
 ## Run projects in parallel
 
-**Settings → General → Focus → Run projects in parallel** is on by default. Pause, resume or finish each project independently. The checkmark saves only the selected session. Scroll the list when there are four or more timers. The menu bar's current timer follows the most recently selected running timer. Pausing a timer keeps the shared Pause/Resume and Finish shortcuts—and the History bar—pinned to that paused timer until you resume it or select another project.
+**Settings → General → Focus → Run projects in parallel** is on by default. Pause, resume or finish each project independently. Option-click any project row (or choose **Switch to This Project** from its right-click menu) to finish other active timers and switch exclusively in one step. Jot down what you are working on directly in the running timer's inline note field—notes flush automatically on Return, switch, pause, Pomodoro completion, or Finish. The menu bar's current timer follows the most recently selected running timer. Pausing a timer keeps the shared Pause/Resume and Finish shortcuts—and the History bar—pinned to that paused timer until you resume it or select another project.
 
 To work on a single project at a time, reduce the list to one timer or fewer, then disable parallel projects. Clicking another project saves the current session and switches immediately. Reopen the popover within ten seconds to undo a switch.
 
@@ -79,7 +79,7 @@ To work on a single project at a time, reduce the list to one timer or fewer, th
 
 ### Sleep, recovery and shortcuts
 
-- System sleep and normal quit pause all running timers. Locking the screen alone lets them continue.
+- System sleep and normal quit pause all running timers; waking from sleep opens the panel so sleep-paused timers are never forgotten. Locking the screen alone lets timers continue, while **Settings → General → Focus → Away prompt** (default: after 10 minutes of no input) asks on your return whether to keep away time, exclude it and continue focusing, or exclude it and pause.
 - After an unexpected exit the app proposes the last confirmed time. Adjust the shared end time for previously running projects before finishing. Projects paused manually stay paused.
 - Set shortcuts for opening the popover, project starts, pause and finish. They start unassigned. A binding such as Control-Shift-1 survives renames and reordering. Use arrow keys and Return in the popover.
 - Times follow the Mac's local time zone. Sessions crossing midnight contribute only the portion in each date. Project rows truncate partial minutes and show seconds for durations below one minute.
@@ -88,7 +88,7 @@ To work on a single project at a time, reduce the list to one timer or fewer, th
 
 1. While idle, choose **Pomodoro · 50 min** and click a project. The mode persists across launches. Choose **Stopwatch** while idle to return to elapsed time.
 2. The large clock counts down. The popover also shows the round, elapsed work and today's total.
-3. After 50 minutes of focus, the app saves the session and starts a 10-minute break. Every fourth round gets a 15-minute break. Start the next round early or end the cycle if needed. When a break ends, the next focus round waits for you.
+3. After 50 minutes of focus, the app saves the session, plays a completion chime, posts a macOS notification (with a one-click **Skip & Focus** action), and starts a 10-minute break. Every fourth round gets a 15-minute break. When a break ends, a distinct chime and **Start Next Focus** notification let you resume immediately.
 4. Parallel projects share the mode and durations but advance through rounds and breaks independently. In single-project mode, switching records only completed work and restarts the same round on the next project. Finishing early saves actual work and resets the cycle.
 
 In **Settings → Pomodoro**, set focus to 1–120 minutes, short breaks to 1–60 minutes, long breaks to 1–90 minutes and the long-break interval to 2–8 rounds. Finish active cycles before changing durations. You can toggle sounds at any time. The old 25/5 defaults migrate once to 50/10 when no cycle is active. Other custom durations and existing records are preserved.
@@ -97,7 +97,8 @@ In **Settings → Pomodoro**, set focus to 1–120 minutes, short breaks to 1–
 
 Click the chart button or press Command-1 in the app. **History → Summary** opens on all projects for the current Monday-based week.
 
-- Choose day, week, month or all time. Use the arrows to move between periods and **Go to Today** to return. Summary compares with the full preceding calendar period and shows the session count, average and lifetime total. A session contributes only its time within the period and counts once even with multiple pauses.
+- Choose day, week, month or all time. Use the arrows to move between periods and **Go to Today** to return. In-progress periods compare against the equivalent elapsed point in the prior period (e.g. Monday 11:00 vs. last Monday 11:00), while completed past periods compare against the full preceding period. Summary also shows the session count, tracked-session average and lifetime total.
+- Use the **Share or Export** menu in the History header at any time—even while timers are running—to **Copy Summary** (Markdown breakdown with project shares and notes) or **Export CSV…** (UTF-8 CSV of sessions and manual adjustments for spreadsheets or invoicing).
 - Select a project in the sidebar or the donut legend. Shares include unassigned work in the denominator. Select all projects to clear the filter.
 - The calendar shows the most recent 26 weeks including this week. The bar chart spans the last 28 days through today. Both stay anchored to today. Hover for a duration or select a cell or bar for that day's summary.
 - Click a recent session to edit it. In **Review**, expand a session to inspect intervals and notes, edit it or delete it. Use the controls at the bottom of the window to pause, resume or finish the current timer.

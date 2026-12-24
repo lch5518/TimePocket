@@ -22,9 +22,9 @@ struct PomodoroAlertCopy: Equatable {
 
 @MainActor
 final class PomodoroNotifier: NSObject, UNUserNotificationCenterDelegate {
-    private static let categoryID = "TIMEPOCKET_POMODORO"
-    private static let startFocusActionID = "START_FOCUS"
-    private static let unassignedToken = "__unassigned__"
+    nonisolated private static let categoryID = "TIMEPOCKET_POMODORO"
+    nonisolated private static let startFocusActionID = "START_FOCUS"
+    nonisolated private static let unassignedToken = "__unassigned__"
 
     var onStartFocus: (UUID?) -> Void = { _ in }
     private var configured = false

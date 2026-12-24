@@ -1,4 +1,6 @@
+import AppKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 @MainActor
 final class HistoryViewState: ObservableObject {
@@ -17,6 +19,7 @@ struct HistoryView: View {
     @State private var delete: Session?
     @State private var adjusting = false
     @State private var deleteAdjustment: TimeAdjustment?
+    @State private var copiedSummary = false
     @State private var error: String?
 
     init(store: FocusStore, state: HistoryViewState) {
@@ -55,7 +58,7 @@ struct HistoryView: View {
                 .navigationSplitViewColumnWidth(min: 175, ideal: 205, max: 275)
         } detail: {
             VStack(spacing: 0) {
-                header
+                header(history)
                 if state.reviewing {
                     review(history.rows, adjustments: history.adjustmentRows)
                 } else {
@@ -189,7 +192,7 @@ struct HistoryView: View {
         }.tag(HistoryScope.project(id)).help(title)
     }
 
-    private var header: some View {
+    private func header(_ history: FocusHistory) -> some View {
         HStack(spacing: 18) {
             tab(language.choose("Summary", "요약"), review: false)
             tab(language.choose("Review", "회고"), review: true)
@@ -211,8 +214,60 @@ struct HistoryView: View {
                     Label(L10n.adjustTime, systemImage: "clock.badge.plus")
                 }.pocketAction().disabled(store.recovery != nil)
                     .help(L10n.adjustTime).accessibilityIdentifier("history.adjustTime")
+                Menu {
+                    Button {
+                        copySummaryToClipboard(history)
+                    } label: {
+                        Label(L10n.copySummary, systemImage: "doc.on.doc")
+                    }
+                    Button {
+                        exportCSV(history)
+                    } label: {
+                        Label(L10n.exportCSV, systemImage: "tablecells")
+                    }
+                } label: {
+                    Label(copiedSummary ? L10n.summaryCopied : L10n.exportReport,
+                          systemImage: copiedSummary ? "checkmark" : "square.and.arrow.up")
+                }
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .help(L10n.exportReport)
+                .accessibilityIdentifier("history.export")
             }.pocketActionGroup()
         }.frame(maxWidth: 1360).padding(.horizontal, 22).padding(.top, 6).padding(.bottom, 14)
+    }
+
+    private func copySummaryToClipboard(_ history: FocusHistory) {
+        let text = ReportExporter.summary(
+            history: history,
+            ledger: store.ledger,
+            period: state.period,
+            anchor: anchor,
+            scope: state.scope,
+            language: language
+        )
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+        copiedSummary = true
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2))
+            copiedSummary = false
+        }
+    }
+
+    private func exportCSV(_ history: FocusHistory) {
+        let panel = NSSavePanel()
+        let stamp = anchor.ISO8601Format().prefix(10)
+        panel.nameFieldStringValue = "TimePocket-\(state.period.rawValue)-\(stamp).csv"
+        panel.allowedContentTypes = [.commaSeparatedText]
+        if panel.runModal() == .OK, let url = panel.url {
+            do {
+                let csv = ReportExporter.csv(history: history, ledger: store.ledger, now: store.time, language: language)
+                try Data(csv.utf8).write(to: url, options: .atomic)
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
     }
 
     private func tab(_ name: String, review: Bool) -> some View {

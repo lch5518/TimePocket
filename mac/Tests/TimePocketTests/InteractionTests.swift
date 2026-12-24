@@ -209,4 +209,64 @@ final class InteractionTests: XCTestCase {
         XCTAssertEqual(store.elapsed, 2101, accuracy: 5)
         try store.ledger.validate(now: t0 + 5403)
     }
+
+    @MainActor
+    func testLiveNoteFlushesOnFinishOrSwitchAndExporterOutputsValidCSVAndSummary() throws {
+        let db = try Database(url: nil)
+        let store = try FocusStore(db)
+        try store.select(nil, newName: "Client, \"Alpha\"")
+        let alpha = try XCTUnwrap(store.ledger.projects.first?.id)
+        try store.select(nil, newName: "Beta")
+        let beta = try XCTUnwrap(store.ledger.projects.last?.id)
+        XCTAssertEqual(store.ledger.runningCount, 2)
+
+        // Stage notes on both running timers WITHOUT pressing Return first, then switch exclusively to Beta.
+        let alphaSession = try XCTUnwrap(store.ledger.timer(for: alpha)?.session)
+        let betaSession = try XCTUnwrap(store.ledger.timer(for: beta)?.session)
+        store.stageNote("  Invoice #42, line 1\nline 2  ", for: alphaSession)
+        store.stageNote("Deep architecture review", for: betaSession)
+
+        // switchTo(beta) finishes Alpha (preserving its uncommitted staged note!) and keeps only Beta running.
+        try store.switchTo(beta)
+        XCTAssertEqual(store.ledger.runningCount, 1)
+        XCTAssertEqual(store.ledger.current?.project, beta)
+        XCTAssertEqual(store.ledger.history.count, 1)
+        XCTAssertEqual(store.ledger.history.first?.project, alpha)
+        XCTAssertEqual(store.ledger.history.first?.note, "Invoice #42, line 1\nline 2")
+
+        // Add a manual adjustment while Beta is STILL running, and verify CSV + Summary export work mid-run!
+        try store.addAdjustment(project: alpha, date: store.now, seconds: 1800, note: "Offline call, \"Q4\"")
+
+        let history = FocusHistory(
+            sessions: store.ledger.sessions,
+            adjustments: store.ledger.adjustments,
+            scope: .all,
+            period: .week,
+            anchor: store.now,
+            now: store.now,
+            focusTime: store.time
+        )
+        let csv = ReportExporter.csv(history: history, ledger: store.ledger, now: store.time, language: .english, includeBOM: false)
+        XCTAssertTrue(csv.contains("\"Client, \"\"Alpha\"\"\""), "CSV must RFC-4180 escape commas and quotes: \(csv)")
+        XCTAssertTrue(csv.contains("\"Invoice #42, line 1\nline 2\""), "CSV must preserve multiline notes in quotes")
+        XCTAssertTrue(csv.contains("adjustment,\"Client, \"\"Alpha\"\"\""), "CSV must include manual adjustments")
+        XCTAssertTrue(csv.contains("in_progress"), "CSV must export running timers cleanly without blocking")
+
+        let summaryKO = ReportExporter.summary(
+            history: history,
+            ledger: store.ledger,
+            period: .week,
+            anchor: store.now,
+            scope: .all,
+            language: .korean
+        )
+        XCTAssertTrue(summaryKO.contains("총 몰입 시간"))
+        XCTAssertTrue(summaryKO.contains("Deep architecture review"))
+        XCTAssertTrue(summaryKO.contains("Offline call, \"Q4\""))
+
+        // Finishing Beta also commits Beta's staged note into history.
+        try store.finish(beta)
+        XCTAssertEqual(store.ledger.history.last?.note, "Deep architecture review")
+        try store.ledger.validate()
+    }
 }

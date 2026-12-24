@@ -227,6 +227,12 @@ enum L10n {
     static var start: String { AppLanguage.current.choose("Start", "시작") }
     static var end: String { AppLanguage.current.choose("End", "종료") }
     static var note: String { AppLanguage.current.choose("Note (optional)", "메모 (선택)") }
+    static var activeNotePlaceholder: String { AppLanguage.current.choose("Add a focus note…", "무엇에 몰입 중인가요? (메모)") }
+    static var switchToProjectMenu: String { AppLanguage.current.choose("Switch to This Project", "이 프로젝트로 전환") }
+    static var exportReport: String { AppLanguage.current.choose("Share or Export", "공유 및 내보내기") }
+    static var copySummary: String { AppLanguage.current.choose("Copy Summary", "요약 복사") }
+    static var summaryCopied: String { AppLanguage.current.choose("Copied", "복사됨") }
+    static var exportCSV: String { AppLanguage.current.choose("Export CSV…", "CSV 내보내기…") }
     static var total: String { AppLanguage.current.choose("Total time", "전체 시간") }
     static var sessionChanged: String { AppLanguage.current.choose("This session changed. Close and reopen it to edit.", "기록이 바뀌었어요. 다시 열어 주세요.") }
 

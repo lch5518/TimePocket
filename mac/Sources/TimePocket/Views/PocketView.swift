@@ -75,7 +75,7 @@ struct PocketView: View {
                 if !items.isEmpty { projectList }
                 Divider().padding(.top,6)
                 Button {
-                    store.perform { try store.select(nil) }
+                    chooseProject(nil)
                 } label: {
                     HStack {
                         Text(store.ledger.timer(for: nil) != nil ? L10n.unassigned : L10n.withoutProject)
@@ -85,6 +85,11 @@ struct PocketView: View {
                     }.font(.callout).foregroundStyle(.secondary).padding(.horizontal, 6).frame(maxWidth:.infinity,minHeight:34).contentShape(Rectangle())
                 }.buttonStyle(.plain)
                 .contextMenu {
+                    if store.parallel && store.ledger.timers.contains(where: { $0.project != nil }) {
+                        Button(L10n.switchToProjectMenu, systemImage: "arrow.triangle.2.circlepath") {
+                            store.perform { try store.switchTo(nil) }
+                        }.disabled(store.recovery != nil)
+                    }
                     Button(L10n.adjustTimeMenu, systemImage: "clock.badge.plus") { store.adjust(nil) }
                         .disabled(store.recovery != nil)
                 }
@@ -152,7 +157,7 @@ struct PocketView: View {
                 ForEach(Array(items.enumerated()),id:\.element.id) { index,p in
                     ProjectRow(p:p, tint:store.ledger.tintColor(for: p.id), timer:store.ledger.timer(for: p.id), now:store.now, seconds:totals.byProject[p.id] ?? 0,
                                selected:keyboard && selected == p.id) {
-                        store.perform { try store.select(p.id) }
+                        chooseProject(p.id)
                     }
                     .id(p.id)
                     .opacity(dragging == p.id ? 0.55 : 1)
@@ -180,8 +185,14 @@ struct PocketView: View {
                                 try store.change { $0.reorder(IndexSet(integer:index), to: offset) }
                             }
                         }
-                        .exclusively(before:TapGesture().onEnded { store.perform { try store.select(p.id) } }))
+                        .exclusively(before:TapGesture().onEnded { chooseProject(p.id) }))
                     .contextMenu {
+                        if store.parallel && store.ledger.timers.contains(where: { $0.project != p.id }) {
+                            Button(L10n.switchToProjectMenu, systemImage: "arrow.triangle.2.circlepath") {
+                                store.perform { try store.switchTo(p.id) }
+                            }.disabled(store.recovery != nil)
+                            Divider()
+                        }
                         Button(L10n.editNameColorKey, systemImage: "pencil") { store.settings(p.id) }
                         Button(L10n.adjustTimeMenu, systemImage: "clock.badge.plus") { store.adjust(p.id) }
                             .disabled(store.recovery != nil)
@@ -211,6 +222,17 @@ struct PocketView: View {
             }
         }
     }
+    private func chooseProject(_ id: UUID?) {
+        let optionHeld = NSEvent.modifierFlags.contains(.option)
+        store.perform {
+            if optionHeld && store.parallel && store.ledger.timers.contains(where: { $0.project != id }) {
+                try store.switchTo(id)
+            } else {
+                try store.select(id)
+            }
+        }
+    }
+
     private func move(_ p: Project, _ delta: Int) {
         guard let i = items.firstIndex(of:p) else { return }
         store.perform { try store.change { $0.reorder(IndexSet(integer:i),to:i+(delta < 0 ? -1:2)) } }

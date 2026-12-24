@@ -26,7 +26,7 @@ struct ParallelTimersView: View {
                     }
                 }
                 .scrollBounceBehavior(.basedOnSize)
-                .frame(height: CGFloat(min(3, timers.count)) * 58 - 4)
+                .frame(height: CGFloat(min(3, timers.count)) * 80 - 4)
                 .onChange(of: timers.map(\.project)) { before, after in
                     if let new = after.first(where: { !before.contains($0) }) {
                         proxy.scrollTo(HistoryScope.project(new))
@@ -46,35 +46,41 @@ struct ParallelTimersView: View {
         let finishTitle = resting ? L10n.endCycle : L10n.finish
         let symbol = resting ? (restReady ? "checkmark.circle.fill" : "cup.and.saucer.fill") : (timer.running ? "flame.fill" : "pause.fill")
         let tint = store.ledger.tintColor(for: timer.project)
-        return HStack(spacing: 7) {
-            Image(systemName: symbol).foregroundStyle(timer.running ? tint : Color.secondary)
-                .frame(width: 16).accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 4) {
-                    Text(name).lineLimit(1).help(name)
-                    if plan.enabled {
-                        Text("\(timer.completed + 1)/\(plan.rounds)").font(.caption2).foregroundStyle(.secondary).fixedSize()
-                    }
-                }.font(.callout)
-                Text(timer.clock(at: store.time, plan: plan))
-                    .font(.system(size: 20, weight: .semibold, design: .rounded))
-                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
-                    .foregroundStyle(timer.running ? Color.primary : Color.secondary)
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 7) {
+                Image(systemName: symbol).foregroundStyle(timer.running ? tint : Color.secondary)
+                    .frame(width: 16).accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 4) {
+                        Text(name).lineLimit(1).help(name)
+                        if plan.enabled {
+                            Text("\(timer.completed + 1)/\(plan.rounds)").font(.caption2).foregroundStyle(.secondary).fixedSize()
+                        }
+                    }.font(.callout)
+                    Text(timer.clock(at: store.time, plan: plan))
+                        .font(.system(size: 20, weight: .semibold, design: .rounded))
+                        .monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
+                        .foregroundStyle(timer.running ? Color.primary : Color.secondary)
+                }
+                Spacer(minLength: 0)
+                HStack(spacing: 0) {
+                    Button { store.perform { try store.toggle(timer.project) } } label: {
+                        Label(toggleTitle, systemImage: timer.running ? "pause.fill" : "play.fill")
+                            .frame(width: 34, height: 32).contentShape(Rectangle())
+                    }.accessibilityLabel(name + " · " + toggleTitle).help(toggleTitle)
+                    Divider().frame(height: 14)
+                    Button { store.perform { try store.finish(timer.project) } } label: {
+                        Label(finishTitle, systemImage: "checkmark")
+                            .frame(width: 34, height: 32).contentShape(Rectangle())
+                    }.accessibilityLabel(name + " · " + finishTitle).help(finishTitle)
+                }.labelStyle(.iconOnly).pocketNavigation()
             }
-            Spacer(minLength: 0)
-            HStack(spacing: 0) {
-                Button { store.perform { try store.toggle(timer.project) } } label: {
-                    Label(toggleTitle, systemImage: timer.running ? "pause.fill" : "play.fill")
-                        .frame(width: 34, height: 32).contentShape(Rectangle())
-                }.accessibilityLabel(name + " · " + toggleTitle).help(toggleTitle)
-                Divider().frame(height: 14)
-                Button { store.perform { try store.finish(timer.project) } } label: {
-                    Label(finishTitle, systemImage: "checkmark")
-                        .frame(width: 34, height: 32).contentShape(Rectangle())
-                }.accessibilityLabel(name + " · " + finishTitle).help(finishTitle)
-            }.labelStyle(.iconOnly).pocketNavigation()
+            if let session = timer.session {
+                ActiveSessionNoteField(store: store, session: session, compact: true)
+            }
         }
-        .padding(.horizontal, 8).frame(height: 54)
+        .padding(.horizontal, 8).padding(.vertical, 6)
+        .frame(minHeight: 76)
         .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 9))
     }
 }
