@@ -56,15 +56,15 @@ struct FocusHistory {
             if $0.date != $1.date { return $0.date > $1.date }
             return $0.createdAt > $1.createdAt
         }
-        let summary = Totals(relevant, now: focusTime, range: interval, adjustments: relevantAdjustments)
+        let summary = Totals(relevant, now: focusTime, range: interval, adjustments: relevantAdjustments, calendar: calendar)
         totals = summary
-        allProjects = scope == .all ? summary : Totals(sessions, now: focusTime, range: interval, adjustments: adjustments)
-        lifetime = Totals(selected, now: focusTime, range: Period.all.range(now), adjustments: selectedAdjustments).seconds
+        allProjects = scope == .all ? summary : Totals(sessions, now: focusTime, range: interval, adjustments: adjustments, calendar: calendar)
+        lifetime = Totals(selected, now: focusTime, range: Period.all.range(now), adjustments: selectedAdjustments, calendar: calendar).seconds
         if period == .all {
             previous = nil
         } else {
             let prior = period.range(interval.start.addingTimeInterval(-1), calendar: calendar)
-            previous = Totals(selected, now: focusTime, range: prior, adjustments: selectedAdjustments).seconds
+            previous = Totals(selected, now: focusTime, range: prior, adjustments: selectedAdjustments, calendar: calendar).seconds
         }
 
         let monday = Period.week.range(now, calendar: calendar).start
@@ -90,9 +90,18 @@ struct FocusHistory {
             }
         }
         let chartEnd = calendar.dateInterval(of: .day, for: now)!.end
+        var adjustmentDays: [Date: [UUID?: TimeInterval]] = [:]
         for adjustment in selectedAdjustments where adjustment.date >= start && adjustment.date < chartEnd {
             let dayStart = calendar.startOfDay(for: adjustment.date)
-            bins[dayStart, default: 0] += adjustment.seconds
+            adjustmentDays[dayStart, default: [:]][adjustment.project, default: 0] += adjustment.seconds
+        }
+        if !adjustmentDays.isEmpty {
+            let grouped = Dictionary(grouping: selected, by: \.project)
+            for (dayStart, deltas) in adjustmentDays {
+                let day = calendar.dateInterval(of: .day, for: dayStart)!
+                let result = Totals.adjustDay(sessionsByProject: grouped, now: focusTime, day: day, deltas: deltas)
+                bins[day.start] = result.adjustedWall
+            }
         }
         for index in dates.indices {
             dates[index].seconds = max(0, bins[dates[index].date] ?? 0)

@@ -49,11 +49,18 @@ enum Clock {
 struct Totals {
     /// Elapsed wall time for people, additive project time for attribution.
     let seconds: TimeInterval
+    private(set) var trackedSeconds: TimeInterval = 0
     private(set) var projectSeconds: TimeInterval = 0
     private(set) var byProject: [UUID?: TimeInterval] = [:]
     private(set) var count: Int = 0
 
-    init(_ sessions: [Session], now: Date, range: DateInterval, adjustments: [TimeAdjustment] = []) {
+    struct DayAdjustment {
+        let projectChanges: [UUID?: TimeInterval]
+        let wallDelta: TimeInterval
+        let adjustedWall: TimeInterval
+    }
+
+    init(_ sessions: [Session], now: Date, range: DateInterval, adjustments: [TimeAdjustment] = [], calendar: Calendar = .current) {
         var sessionProjectSeconds: TimeInterval = 0
         for session in sessions {
             let n = session.seconds(at: now, in: range)
@@ -62,16 +69,115 @@ struct Totals {
             byProject[session.project, default: 0] += n
             count += 1
         }
-        let coverageSeconds = byProject.count < 2 ? sessionProjectSeconds :
+        trackedSeconds = sessionProjectSeconds
+        var wall = byProject.count < 2 ? sessionProjectSeconds :
             Self.coverage(sessions, now: now, range: range).reduce(0) { $0 + $1.duration }
-        var adjustmentNet: TimeInterval = 0
+
+        var days: [Date: [UUID?: TimeInterval]] = [:]
         for adjustment in adjustments where adjustment.date >= range.start && adjustment.date < range.end {
-            byProject[adjustment.project, default: 0] += adjustment.seconds
-            adjustmentNet += adjustment.seconds
+            days[calendar.startOfDay(for: adjustment.date), default: [:]][adjustment.project, default: 0] += adjustment.seconds
+        }
+        if !days.isEmpty {
+            let grouped = Dictionary(grouping: sessions, by: \.project)
+            for (start, deltas) in days {
+                let rawDay = calendar.dateInterval(of: .day, for: start)!
+                let clampedStart = max(rawDay.start, range.start)
+                let clampedEnd = min(rawDay.end, range.end)
+                guard clampedStart < clampedEnd else { continue }
+                let clipped = DateInterval(start: clampedStart, end: clampedEnd)
+                let result = Self.adjustDay(sessionsByProject: grouped, now: now, day: clipped, deltas: deltas)
+                for (project, change) in result.projectChanges {
+                    byProject[project, default: 0] += change
+                }
+                wall += result.wallDelta
+            }
         }
         byProject = byProject.filter { $0.value > 0 }
         projectSeconds = byProject.values.reduce(0, +)
-        seconds = min(projectSeconds, max(0, coverageSeconds + adjustmentNet))
+        seconds = min(projectSeconds, max(0, wall))
+    }
+
+    /// Trims subtracted time from a project's exclusive spans first, then shared spans,
+    /// in deterministic project-ID order so one project's subtraction never removes another's time.
+    static func adjustDay(
+        sessionsByProject: [UUID?: [Session]],
+        now: Date,
+        day: DateInterval,
+        deltas: [UUID?: TimeInterval]
+    ) -> DayAdjustment {
+        var spans: [UUID?: [DateInterval]] = [:]
+        for (project, rows) in sessionsByProject {
+            let covered = Self.coverage(rows, now: now, range: day)
+            if !covered.isEmpty { spans[project] = covered }
+        }
+        let before = Self.length(Self.union(spans.values.flatMap { $0 }))
+        var added: TimeInterval = 0
+        var changes: [UUID?: TimeInterval] = [:]
+        for (project, net) in deltas.sorted(by: { ($0.key?.uuidString ?? "") < ($1.key?.uuidString ?? "") }) {
+            let tracked = Self.length(spans[project] ?? [])
+            let change = max(0, tracked + net) - tracked
+            if change != 0 { changes[project] = change }
+            if change > 0 {
+                added += change
+                continue
+            }
+            guard change < 0, let own = spans[project] else { continue }
+            let others = Self.union(spans.filter { $0.key != project }.values.flatMap { $0 })
+            let alone = Self.subtract(own, others)
+            let shared = Self.subtract(own, alone)
+            let first = Self.drop(alone, -change)
+            let remaining = Self.union(first.rest + Self.drop(shared, first.left).rest)
+            if remaining.isEmpty {
+                spans.removeValue(forKey: project)
+            } else {
+                spans[project] = remaining
+            }
+        }
+        let after = Self.length(Self.union(spans.values.flatMap { $0 })) + added
+        return DayAdjustment(projectChanges: changes, wallDelta: after - before, adjustedWall: after)
+    }
+
+    static func length(_ intervals: [DateInterval]) -> TimeInterval {
+        intervals.reduce(0) { $0 + $1.duration }
+    }
+
+    static func union(_ intervals: [DateInterval]) -> [DateInterval] {
+        var merged: [DateInterval] = []
+        for span in intervals.sorted(by: { $0.start < $1.start }) {
+            if let last = merged.last, span.start <= last.end {
+                if span.end > last.end { merged[merged.count - 1].end = span.end }
+            } else {
+                merged.append(span)
+            }
+        }
+        return merged
+    }
+
+    static func subtract(_ intervals: [DateInterval], _ cut: [DateInterval]) -> [DateInterval] {
+        var output: [DateInterval] = []
+        for span in intervals {
+            var left = span.start
+            for hole in cut where hole.end > left && hole.start < span.end {
+                if hole.start > left { output.append(DateInterval(start: left, end: hole.start)) }
+                left = max(left, hole.end)
+            }
+            if left < span.end { output.append(DateInterval(start: left, end: span.end)) }
+        }
+        return output
+    }
+
+    static func drop(_ intervals: [DateInterval], _ amount: TimeInterval) -> (rest: [DateInterval], left: TimeInterval) {
+        var remaining = amount
+        var output: [DateInterval] = []
+        for span in intervals {
+            if remaining >= span.duration {
+                remaining -= span.duration
+            } else {
+                output.append(DateInterval(start: span.start.addingTimeInterval(remaining), end: span.end))
+                remaining = 0
+            }
+        }
+        return (output, remaining)
     }
 
     /// Clip first, then merge across projects. Paused gaps stay uncovered.

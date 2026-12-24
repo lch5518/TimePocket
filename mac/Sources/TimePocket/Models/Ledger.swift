@@ -92,12 +92,17 @@ struct Ledger: Codable, Equatable {
         return palette[index % palette.count]
     }
     func tintColor(for id: UUID?) -> Color { projectColor(for: id)?.color ?? .secondary }
-    func total(at date: Date, in range: DateInterval) -> TimeInterval {
-        Totals(sessions, now: date, range: range, adjustments: adjustments).seconds
+    func total(at date: Date, in range: DateInterval, calendar: Calendar = .current) -> TimeInterval {
+        Totals(sessions, now: date, range: range, adjustments: adjustments, calendar: calendar).seconds
     }
     func projectDayTotal(_ project: UUID?, on date: Date, at now: Date, calendar: Calendar = .current) -> TimeInterval {
         let range = Period.day.range(date, calendar: calendar)
-        return Totals(sessions, now: now, range: range, adjustments: adjustments).byProject[project] ?? 0
+        return Totals(sessions, now: now, range: range, adjustments: adjustments, calendar: calendar).byProject[project] ?? 0
+    }
+    func previewProjectDayTotal(_ project: UUID?, on date: Date, adding delta: TimeInterval, at now: Date, calendar: Calendar = .current) -> TimeInterval {
+        let range = Period.day.range(date, calendar: calendar)
+        let extra = TimeAdjustment(project: project, date: date, seconds: delta, createdAt: now)
+        return Totals(sessions, now: now, range: range, adjustments: adjustments + [extra], calendar: calendar).byProject[project] ?? 0
     }
 
     @discardableResult

@@ -346,4 +346,88 @@ final class TimeAdjustmentTests: XCTestCase {
         XCTAssertNil(store.ledger.timeAdjustments)
         XCTAssertEqual(try db.load(), store.ledger)
     }
+
+    func testSubtractionNeverReducesOtherProjectsAcrossOverlapAndOrphans() throws {
+        var ledger = Ledger()
+        ledger.version = 2
+        let a = try ledger.saveProject("Alpha")
+        let b = try ledger.saveProject("Beta")
+        let c = try ledger.saveProject("Gamma")
+        let now = date(12, 21, 16)
+        let dayRange = Period.day.range(now, calendar: calendar)
+
+        // Case 1: Full overlap (A & B both 10:00–11:00), subtract 30m from A -> B stays 60m, wall stays 60m.
+        ledger.history = [
+            Session(project: a, spans: [Span(start: date(12, 21, 10), end: date(12, 21, 11))]),
+            Session(project: b, spans: [Span(start: date(12, 21, 10), end: date(12, 21, 11))])
+        ]
+        try ledger.addAdjustment(TimeAdjustment(project: a, date: date(12, 21, 12), seconds: -1800), now: now, calendar: calendar)
+        let t1 = Totals(ledger.sessions, now: now, range: dayRange, adjustments: ledger.adjustments, calendar: calendar)
+        XCTAssertEqual(t1.byProject[a], 1800)
+        XCTAssertEqual(t1.byProject[b], 3600)
+        XCTAssertEqual(t1.seconds, 3600)
+        let h1 = FocusHistory(sessions: ledger.sessions, adjustments: ledger.adjustments, scope: .all, period: .day, anchor: now, now: now, focusTime: now, calendar: calendar)
+        XCTAssertEqual(h1.days.last?.seconds, 3600)
+
+        // Case 2: B (10:00–10:30) + C (10:30–11:00) cover A (10:00–11:00); subtract A 60m, add B 30m -> wall = 90m.
+        ledger.history = [
+            Session(project: a, spans: [Span(start: date(12, 21, 10), end: date(12, 21, 11))]),
+            Session(project: b, spans: [Span(start: date(12, 21, 10), end: date(12, 21, 10, 30))]),
+            Session(project: c, spans: [Span(start: date(12, 21, 10, 30), end: date(12, 21, 11))])
+        ]
+        ledger.timeAdjustments = [
+            TimeAdjustment(project: a, date: date(12, 21, 12), seconds: -3600),
+            TimeAdjustment(project: b, date: date(12, 21, 12), seconds: 1800)
+        ]
+        let t2 = Totals(ledger.sessions, now: now, range: dayRange, adjustments: ledger.adjustments, calendar: calendar)
+        XCTAssertNil(t2.byProject[a])
+        XCTAssertEqual(t2.byProject[b], 3600)
+        XCTAssertEqual(t2.byProject[c], 1800)
+        XCTAssertEqual(t2.seconds, 5400)
+        let h2 = FocusHistory(sessions: ledger.sessions, adjustments: ledger.adjustments, scope: .all, period: .day, anchor: now, now: now, focusTime: now, calendar: calendar)
+        XCTAssertEqual(h2.days.last?.seconds, 5400)
+
+        // Case 3: A & B overlap 10:00–11:00, C solo 12:00–13:00; subtract A 60m and B 30m -> B=30, C=60 separate -> wall = 90m.
+        ledger.history = [
+            Session(project: a, spans: [Span(start: date(12, 21, 10), end: date(12, 21, 11))]),
+            Session(project: b, spans: [Span(start: date(12, 21, 10), end: date(12, 21, 11))]),
+            Session(project: c, spans: [Span(start: date(12, 21, 12), end: date(12, 21, 13))])
+        ]
+        ledger.timeAdjustments = [
+            TimeAdjustment(project: a, date: date(12, 21, 14), seconds: -3600),
+            TimeAdjustment(project: b, date: date(12, 21, 14), seconds: -1800)
+        ]
+        let t3 = Totals(ledger.sessions, now: now, range: dayRange, adjustments: ledger.adjustments, calendar: calendar)
+        XCTAssertNil(t3.byProject[a])
+        XCTAssertEqual(t3.byProject[b], 1800)
+        XCTAssertEqual(t3.byProject[c], 3600)
+        XCTAssertEqual(t3.seconds, 5400)
+
+        // Case 4: Both overlapping projects cut to 0 -> wall = 0.
+        ledger.history = [
+            Session(project: a, spans: [Span(start: date(12, 21, 10), end: date(12, 21, 11))]),
+            Session(project: b, spans: [Span(start: date(12, 21, 10), end: date(12, 21, 11))])
+        ]
+        ledger.timeAdjustments = [
+            TimeAdjustment(project: a, date: date(12, 21, 12), seconds: -3600),
+            TimeAdjustment(project: b, date: date(12, 21, 12), seconds: -3600)
+        ]
+        let t4 = Totals(ledger.sessions, now: now, range: dayRange, adjustments: ledger.adjustments, calendar: calendar)
+        XCTAssertEqual(t4.seconds, 0)
+        XCTAssertTrue(t4.byProject.isEmpty)
+
+        // Case 5: Orphaned negative on A (session deleted) must NOT reduce B or another day's A in the same week.
+        ledger.history = [
+            Session(project: b, spans: [Span(start: date(12, 22, 10), end: date(12, 22, 11))]),
+            Session(project: a, spans: [Span(start: date(12, 23, 10), end: date(12, 23, 11))])
+        ]
+        ledger.timeAdjustments = [
+            TimeAdjustment(project: a, date: date(12, 22, 12), seconds: -1800)
+        ]
+        let weekRange = Period.week.range(date(12, 23, 12), calendar: calendar)
+        let t5 = Totals(ledger.sessions, now: date(12, 23, 16), range: weekRange, adjustments: ledger.adjustments, calendar: calendar)
+        XCTAssertEqual(t5.byProject[a], 3600)
+        XCTAssertEqual(t5.byProject[b], 3600)
+        XCTAssertEqual(t5.seconds, 7200)
+    }
 }
