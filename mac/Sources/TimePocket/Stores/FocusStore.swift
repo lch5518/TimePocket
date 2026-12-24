@@ -51,6 +51,7 @@ final class FocusStore: ObservableObject {
         var state = try db.load()
         let previous = state
         state.upgradePomodoroDefaults()
+        state.fixProjectColors()
         if state != previous { try db.save(state) }
         ledger = state
         if state.current?.running == true { recovery = state.lastSeen }
@@ -127,6 +128,7 @@ final class FocusStore: ObservableObject {
                 at date: Date = Date(), uptime next: TimeInterval = ProcessInfo.processInfo.systemUptime) throws {
         var proposed = proposed
         proposed.upgradePomodoroDefaults()
+        proposed.fixProjectColors()
         if validate { try proposed.validate() }
         let keysChanged = proposed.shortcuts != ledger.shortcuts
         if keysChanged { try updateKeys(proposed.shortcuts) }

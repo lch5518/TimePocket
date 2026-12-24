@@ -131,4 +131,43 @@ final class ProjectColorTests: XCTestCase {
         XCTAssertTrue(englishLabels.allSatisfy { !$0.isEmpty })
         XCTAssertTrue(koreanLabels.allSatisfy { !$0.isEmpty })
     }
+
+    @MainActor
+    func testLegacyProjectColorsStayStableAcrossReorderArchiveAndRestore() throws {
+        let a = Project(name: "Alpha", archived: false, color: nil)
+        let b = Project(name: "Beta", archived: false, color: nil)
+        let c = Project(name: "Gamma", archived: false, color: nil)
+        let d = Project(name: "Delta", archived: false, color: nil)
+        var legacy = Ledger()
+        legacy.projects = [a, b, c, d]
+
+        let db = try Database(url: nil)
+        try db.save(legacy)
+        let store = try FocusStore(db)
+        XCTAssertEqual(store.ledger.projectColor(for: a.id), .orange)
+        XCTAssertEqual(store.ledger.projectColor(for: b.id), .amber)
+        XCTAssertEqual(store.ledger.projectColor(for: c.id), .coral)
+        XCTAssertEqual(store.ledger.projectColor(for: d.id), .rose)
+        XCTAssertTrue(store.ledger.projects.allSatisfy { $0.color != nil })
+
+        // Reordering A to the end must NOT shift any project's color.
+        try store.change { $0.reorder(IndexSet(integer: 0), to: 4) }
+        XCTAssertEqual(store.ledger.projectColor(for: a.id), .orange)
+        XCTAssertEqual(store.ledger.projectColor(for: b.id), .amber)
+        XCTAssertEqual(store.ledger.projectColor(for: c.id), .coral)
+        XCTAssertEqual(store.ledger.projectColor(for: d.id), .rose)
+
+        // Archiving B must NOT shift remaining colors.
+        try store.change { try $0.archive(b.id) }
+        XCTAssertEqual(store.ledger.projectColor(for: b.id), .amber)
+        XCTAssertEqual(store.ledger.projectColor(for: c.id), .coral)
+        XCTAssertEqual(store.ledger.projectColor(for: d.id), .rose)
+
+        // Restoring a legacy nil-color backup via commit materializes colors immediately.
+        try store.commit(legacy)
+        XCTAssertTrue(store.ledger.projects.allSatisfy { $0.color != nil })
+        try store.change { $0.reorder(IndexSet(integer: 0), to: 4) }
+        XCTAssertEqual(store.ledger.projectColor(for: a.id), .orange)
+        XCTAssertEqual(store.ledger.projectColor(for: b.id), .amber)
+    }
 }

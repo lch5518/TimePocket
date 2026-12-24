@@ -131,6 +131,15 @@ struct Ledger: Codable, Equatable {
         projects[i].color = color
     }
 
+    /// Materializes deterministic colors for pre-1.3 projects so reordering or archiving never shifts them.
+    mutating func fixProjectColors() {
+        guard projects.contains(where: { $0.color == nil }) else { return }
+        let resolved = projects.map { projectColor(for: $0.id) }
+        for index in projects.indices where projects[index].color == nil {
+            projects[index].color = resolved[index]
+        }
+    }
+
     mutating func archive(_ id: UUID) throws {
         guard let i = projects.firstIndex(where: { $0.id == id }) else { return }
         guard timer(for: id) == nil else { throw Problem(L10n.finishProject) }
