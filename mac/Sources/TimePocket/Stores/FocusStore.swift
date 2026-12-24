@@ -234,6 +234,7 @@ final class FocusStore: ObservableObject {
         guard let session else { return }
         try change { state in
             guard let i = state.history.firstIndex(where: { $0.id == session.id }) else { throw Problem(L10n.sessionMissing) }
+            let original = state.history[i]
             let stamp = Date()
             for span in session.spans {
                 guard let end = span.end, end > span.start, end <= stamp else {
@@ -249,6 +250,19 @@ final class FocusStore: ObservableObject {
                 }
             }
             state.history[i] = session
+            let days = Ledger.coveredDays(of: original, at: stamp)
+                .union(Ledger.coveredDays(of: session, at: stamp))
+            state.trimOrphanedSubtractions(for: [original.project, session.project], on: days, at: stamp)
+        }
+    }
+
+    func deleteSession(_ id: UUID) throws {
+        try change { state in
+            guard let i = state.history.firstIndex(where: { $0.id == id }) else { return }
+            let removed = state.history.remove(at: i)
+            let stamp = Date()
+            let days = Ledger.coveredDays(of: removed, at: stamp)
+            state.trimOrphanedSubtractions(for: [removed.project], on: days, at: stamp)
         }
     }
 

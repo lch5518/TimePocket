@@ -280,6 +280,7 @@ extension L10n {
     static var invalidAdjustmentDuration: String { AppLanguage.current.choose("Enter a non-zero duration up to 24 hours.", "0보다 크고 24시간 이하인 시간을 입력해 주세요.") }
     static var invalidAdjustmentDate: String { AppLanguage.current.choose("Choose today or an earlier date.", "오늘 또는 이전 날짜를 선택해 주세요.") }
     static var subtractExceedsTotal: String { AppLanguage.current.choose("Can’t subtract more than the time recorded on that day.", "해당 날짜에 기록된 시간보다 더 많이 차감할 수 없어요.") }
+    static var trimOrphanNotice: String { AppLanguage.current.choose("Manual subtractions that exceed the remaining time on that day will be trimmed automatically.", "해당 날짜의 남은 시간을 초과하는 수동 차감 기록은 자동으로 조정됩니다.") }
     static var adjustmentZeroDuration: String { AppLanguage.current.choose("Enter a duration greater than zero.", "0보다 큰 시간을 입력해 주세요.") }
     static func adjustmentCount(_ count: Int) -> String {
         AppLanguage.current.choose(count == 1 ? "1 adjustment" : "\(count) adjustments", "\(count)건")

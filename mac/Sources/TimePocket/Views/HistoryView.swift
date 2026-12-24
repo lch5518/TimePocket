@@ -92,11 +92,12 @@ struct HistoryView: View {
         .alert(L10n.deleteConfirm,isPresented:Binding(get:{delete != nil},set:{if !$0 { delete=nil }}),presenting:delete) { session in
             Button(L10n.cancel,role:.cancel) {}
             Button(L10n.delete,role:.destructive) {
-                do { try store.change { $0.history.removeAll { $0.id == session.id } } }
+                do { try store.deleteSession(session.id) }
                 catch { self.error = error.localizedDescription }
             }
         } message: { session in
-            Text(store.ledger.name(session.project) + " · " + Clock.full(session.seconds(at:store.time)) + "\n" + L10n.deleteDetail)
+            let trims = store.ledger.orphanedSubtractionCount(deleting: session, at: store.time) > 0
+            Text(store.ledger.name(session.project) + " · " + Clock.full(session.seconds(at:store.time)) + "\n" + L10n.deleteDetail + (trims ? "\n" + L10n.trimOrphanNotice : ""))
         }
         .alert(L10n.deleteAdjustmentConfirm,
                isPresented: Binding(get: { deleteAdjustment != nil }, set: { if !$0 { deleteAdjustment = nil } }),

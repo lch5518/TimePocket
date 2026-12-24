@@ -430,4 +430,45 @@ final class TimeAdjustmentTests: XCTestCase {
         XCTAssertEqual(t5.byProject[b], 3600)
         XCTAssertEqual(t5.seconds, 7200)
     }
+
+    @MainActor
+    func testDeletingOrEditingSessionTrimsOrphanedSubtractionsAtomically() throws {
+        let db = try Database(url: nil)
+        let store = try FocusStore(db)
+        var a: UUID!
+        var b: UUID!
+        try store.change {
+            a = try $0.saveProject("Alpha")
+            b = try $0.saveProject("Beta")
+        }
+
+        let end = Date().addingTimeInterval(-120)
+        let start = end.addingTimeInterval(-3600) // 60m session on Alpha
+        let session = Session(project: a, spans: [Span(start: start, end: end)])
+        try store.change { $0.history.append(session) }
+        try store.addAdjustment(project: a, date: end, seconds: -1800, note: "Away 30m")
+        XCTAssertEqual(store.ledger.adjustments.count, 1)
+
+        // Shortening session from 60m to 20m trims the -30m subtraction down to -20m.
+        var shortened = session
+        shortened.spans[0].end = start.addingTimeInterval(1200)
+        XCTAssertEqual(store.ledger.orphanedSubtractionCount(replacing: session, with: shortened, at: Date()), 1)
+        try store.replace(shortened)
+        XCTAssertEqual(store.ledger.adjustments.count, 1)
+        XCTAssertEqual(try XCTUnwrap(store.ledger.adjustments.first).seconds, -1200, accuracy: 0.01)
+
+        // Reassigning shortened session from Alpha to Beta removes Alpha's now-orphaned -20m subtraction completely.
+        var reassigned = shortened
+        reassigned.project = b
+        XCTAssertEqual(store.ledger.orphanedSubtractionCount(replacing: shortened, with: reassigned, at: Date()), 1)
+        try store.replace(reassigned)
+        XCTAssertNil(store.ledger.timeAdjustments)
+
+        // Adding a subtraction on Beta then deleting Beta's session removes it atomically.
+        try store.addAdjustment(project: b, date: end, seconds: -600, note: "Trim")
+        XCTAssertEqual(store.ledger.orphanedSubtractionCount(deleting: reassigned, at: Date()), 1)
+        try store.deleteSession(reassigned.id)
+        XCTAssertNil(store.ledger.timeAdjustments)
+        XCTAssertEqual(try db.load(), store.ledger)
+    }
 }

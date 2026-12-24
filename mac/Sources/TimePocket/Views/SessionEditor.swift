@@ -31,6 +31,13 @@ struct SessionEditor: View {
                 TextField(L10n.note,text:$draft.note,axis:.vertical).lineLimit(2...5)
                 LabeledContent(L10n.total,value:Clock.full(draft.seconds(at:store.now)))
             }.formStyle(.grouped)
+            if store.ledger.orphanedSubtractionCount(replacing: original, with: draft, at: store.time) > 0 {
+                Text(L10n.trimOrphanNotice)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 18)
+            }
             if let problem { Text(problem).foregroundStyle(.red).padding(.horizontal,18) }
             HStack {
                 Spacer()

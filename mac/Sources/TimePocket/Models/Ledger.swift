@@ -235,6 +235,93 @@ struct Ledger: Codable, Equatable {
         timeAdjustments = items.isEmpty ? nil : items
     }
 
+    static func coveredDays(of session: Session, at now: Date, calendar: Calendar = .current) -> Set<Date> {
+        var days = Set<Date>()
+        for span in session.spans {
+            var left = calendar.startOfDay(for: span.start)
+            let end = max(span.start, span.end ?? now)
+            let endDay = calendar.startOfDay(for: end)
+            days.insert(left)
+            while left < endDay {
+                guard let next = calendar.date(byAdding: .day, value: 1, to: left) else { break }
+                left = calendar.startOfDay(for: next)
+                days.insert(left)
+            }
+        }
+        return days
+    }
+
+    @discardableResult
+    mutating func trimOrphanedSubtractions(
+        for projects: Set<UUID?>,
+        on days: Set<Date>,
+        at now: Date,
+        calendar: Calendar = .current
+    ) -> Int {
+        guard var items = timeAdjustments, !items.isEmpty else { return 0 }
+        var affected = 0
+        for dayStart in days {
+            guard let dayRange = calendar.dateInterval(of: .day, for: dayStart) else { continue }
+            for project in projects {
+                let matchingIndices = items.indices.filter { index in
+                    items[index].project == project &&
+                    items[index].seconds < 0 &&
+                    calendar.startOfDay(for: items[index].date) == dayStart
+                }
+                guard !matchingIndices.isEmpty else { continue }
+                let tracked = sessions
+                    .filter { $0.project == project }
+                    .reduce(0.0) { $0 + $1.seconds(at: now, in: dayRange) }
+                let positive = items
+                    .filter { $0.project == project && $0.seconds > 0 && calendar.startOfDay(for: $0.date) == dayStart }
+                    .reduce(0.0) { $0 + $1.seconds }
+                let available = tracked + positive
+                let subtracted = matchingIndices.reduce(0.0) { $0 + abs(items[$1].seconds) }
+                guard subtracted > available + 0.0001 else { continue }
+
+                var excess = subtracted - available
+                let ordered = matchingIndices.sorted { a, b in
+                    if items[a].createdAt != items[b].createdAt { return items[a].createdAt > items[b].createdAt }
+                    return a > b
+                }
+                var toRemove = Set<Int>()
+                for index in ordered where excess > 0.0001 {
+                    let amount = abs(items[index].seconds)
+                    if amount <= excess + 0.0001 {
+                        toRemove.insert(index)
+                        excess = max(0, excess - amount)
+                        affected += 1
+                    } else {
+                        items[index].seconds = -(amount - excess)
+                        excess = 0
+                        affected += 1
+                    }
+                }
+                if !toRemove.isEmpty {
+                    for index in toRemove.sorted(by: >) { items.remove(at: index) }
+                }
+            }
+        }
+        timeAdjustments = items.isEmpty ? nil : items
+        return affected
+    }
+
+    func orphanedSubtractionCount(deleting session: Session, at now: Date, calendar: Calendar = .current) -> Int {
+        var copy = self
+        copy.history.removeAll { $0.id == session.id }
+        let days = Self.coveredDays(of: session, at: now, calendar: calendar)
+        return copy.trimOrphanedSubtractions(for: [session.project], on: days, at: now, calendar: calendar)
+    }
+
+    func orphanedSubtractionCount(replacing original: Session, with draft: Session, at now: Date, calendar: Calendar = .current) -> Int {
+        guard let index = history.firstIndex(where: { $0.id == original.id }) else { return 0 }
+        var copy = self
+        copy.history[index] = draft
+        let days = Self.coveredDays(of: original, at: now, calendar: calendar)
+            .union(Self.coveredDays(of: draft, at: now, calendar: calendar))
+        return copy.trimOrphanedSubtractions(for: [original.project, draft.project], on: days, at: now, calendar: calendar)
+    }
+
     func validate(backup: Bool = false, now: Date = Date()) throws {
         guard (1...2).contains(version), !backup || !timerInUse else { throw Problem(L10n.invalidBackup) }
         try pomodoro?.validate(in: self)
