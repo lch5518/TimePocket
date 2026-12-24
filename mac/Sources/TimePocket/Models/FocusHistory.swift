@@ -68,13 +68,14 @@ struct FocusHistory {
         }
 
         let monday = Period.week.range(now, calendar: calendar).start
-        let start = calendar.date(byAdding: .day, value: -(Self.weekCount - 1) * 7, to: monday)!
-        let today = calendar.startOfDay(for: now)
+        let rawStart = calendar.date(byAdding: .day, value: -(Self.weekCount - 1) * 7, to: monday)!
+        let start = calendar.dateInterval(of: .day, for: rawStart)!.start
+        let today = calendar.dateInterval(of: .day, for: now)!.start
         var dates = [FocusDay]()
         var cursor = start
         while cursor <= today {
             dates.append(FocusDay(date: cursor))
-            cursor = calendar.date(byAdding: .day, value: 1, to: cursor)!
+            cursor = calendar.dateInterval(of: .day, for: cursor)!.end
         }
         // Split only the spans that intersect the chart. Calendar boundaries
         // account for midnight, DST and days shorter or longer than 24 hours.

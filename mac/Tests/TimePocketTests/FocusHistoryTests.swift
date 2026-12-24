@@ -76,4 +76,24 @@ final class FocusHistoryTests: XCTestCase {
         XCTAssertEqual(data.average, 0)
         XCTAssertEqual(data.previous, 0)
     }
+
+    func testChartDaysStayAlignedWhenDaylightSavingStartsAtMidnight() throws {
+        // America/Santiago springs forward at 00:00 -> 01:00 on the first Sunday of September (2026-09-06).
+        var santiago = Calendar(identifier: .gregorian)
+        santiago.timeZone = try XCTUnwrap(TimeZone(identifier: "America/Santiago"))
+        func santiagoDate(_ month: Int, _ day: Int, _ hour: Int) -> Date {
+            santiago.date(from: DateComponents(year: 2026, month: month, day: day, hour: hour))!
+        }
+
+        let sessions = [
+            Session(project: project, spans: [Span(start: santiagoDate(9, 5, 10), end: santiagoDate(9, 5, 11))]),
+            Session(project: project, spans: [Span(start: santiagoDate(9, 6, 10), end: santiagoDate(9, 6, 12))]),
+            Session(project: project, spans: [Span(start: santiagoDate(9, 7, 10), end: santiagoDate(9, 7, 13))]),
+            Session(project: project, spans: [Span(start: santiagoDate(9, 8, 10), end: santiagoDate(9, 8, 11))])
+        ]
+        let now = santiagoDate(9, 8, 18)
+        let data = FocusHistory(sessions: sessions, scope: .all, period: .week, anchor: now,
+                                now: now, focusTime: now, calendar: santiago)
+        XCTAssertEqual(data.days.suffix(4).map(\.seconds), [3600, 7200, 10800, 3600])
+    }
 }
