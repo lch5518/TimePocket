@@ -242,4 +242,57 @@ final class PomodoroTests: XCTestCase {
         XCTAssertEqual(Clock.countdown(3599.7),"01:00:00")
         XCTAssertEqual(Clock.countdown(7200),"02:00:00")
     }
+
+    @MainActor
+    func testPomodoroTransitionsEmitDistinctSoundsAndNotificationEvents() throws {
+        let db = try Database(url: nil)
+        let store = try FocusStore(db)
+        var focusBells = 0
+        var breakBells = 0
+        var permissionRequests = 0
+        var receivedEvents: [PomodoroEvent] = []
+
+        store.playChime = { focusBells += 1 }
+        store.playBreakChime = { breakBells += 1 }
+        store.requestNotifications = { permissionRequests += 1 }
+        store.onPomodoroEvents = { receivedEvents.append(contentsOf: $0) }
+
+        var pid: UUID!
+        try store.change {
+            pid = try $0.saveProject("Map Studio")
+            $0.plan.enabled = true
+        }
+        XCTAssertEqual(permissionRequests, 1)
+
+        var running = store.ledger
+        try running.startAlongside(pid, at: start)
+        try store.commit(running, at: start, uptime: 0)
+
+        // End of 50m focus round -> focus chime + focusCompleted event
+        store.tick(at: start + 3001, uptime: 3001)
+        XCTAssertEqual(focusBells, 1)
+        XCTAssertEqual(breakBells, 0)
+        XCTAssertEqual(receivedEvents, [.focusCompleted(project: pid, isLongBreak: false, breakMinutes: 10)])
+
+        // End of 10m break -> distinct break chime + breakCompleted event
+        store.tick(at: start + 3601, uptime: 3601)
+        XCTAssertEqual(focusBells, 1)
+        XCTAssertEqual(breakBells, 1)
+        XCTAssertEqual(receivedEvents.last, .breakCompleted(project: pid))
+
+        let enCopy = PomodoroNotifier.alertCopy(
+            for: .focusCompleted(project: pid, isLongBreak: false, breakMinutes: 10),
+            projectName: "Map Studio",
+            language: .english
+        )
+        let koCopy = PomodoroNotifier.alertCopy(
+            for: .breakCompleted(project: nil),
+            projectName: "미분류",
+            language: .korean
+        )
+        XCTAssertTrue(enCopy.title.contains("Map Studio"))
+        XCTAssertEqual(PomodoroNotifier.decodeProjectToken(enCopy.projectToken), pid)
+        XCTAssertTrue(koCopy.title.contains("휴식 끝"))
+        XCTAssertNil(PomodoroNotifier.decodeProjectToken(koCopy.projectToken))
+    }
 }

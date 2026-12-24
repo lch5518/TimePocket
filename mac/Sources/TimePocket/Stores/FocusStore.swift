@@ -50,6 +50,9 @@ final class FocusStore: ObservableObject {
     var languageChanged: () -> Void = {}
     var refresh: () -> Void = {}
     var playChime: () -> Void = {}
+    var playBreakChime: (() -> Void)?
+    var onPomodoroEvents: ([PomodoroEvent]) -> Void = { _ in }
+    var requestNotifications: () -> Void = {}
     var hide: () -> Void = {}
     var reveal: () -> Void = {}
     var records: (UUID?) -> Void = { _ in }
@@ -116,10 +119,14 @@ final class FocusStore: ObservableObject {
             pending = nil
             reveal()
         }
-        let breakEnded = ledger.timers.compactMap(\.rest).contains { now < $0.end && date >= $0.end }
+        let completedBreaks = ledger.timers.compactMap(\.rest).filter { now < $0.end && date >= $0.end }
+        let breakEnded = !completedBreaks.isEmpty
         now = date
         uptime = next
-        if breakEnded && ledger.plan.sound { playChime() }
+        if breakEnded {
+            if ledger.plan.sound { (playBreakChime ?? playChime)() }
+            onPomodoroEvents(completedBreaks.map { .breakCompleted(project: $0.project) })
+        }
         if let pending, !(0..<10).contains(date.timeIntervalSince(pending.date)) { self.pending = nil }
         if date >= savedUntil, justSaved != nil { justSaved = nil }
         if recovery == nil, let end = ledger.nextDeadline, date >= end {
@@ -172,12 +179,25 @@ final class FocusStore: ObservableObject {
             throw error
         }
         let previousBreaks = ledger.timers.compactMap(\.rest)
-        let beganBreak = proposed.timers.compactMap(\.rest).contains { !previousBreaks.contains($0) }
+        let newBreaks = proposed.timers.compactMap(\.rest).filter { !previousBreaks.contains($0) }
+        let beganBreak = !newBreaks.isEmpty
+        let enabledPomodoro = !ledger.plan.enabled && proposed.plan.enabled
         ledger = proposed
         if invalidateUndo { pending = nil; justSaved = nil }
         now = date
         uptime = next
-        if beganBreak && proposed.plan.sound { playChime() }
+        if enabledPomodoro { requestNotifications() }
+        if beganBreak {
+            if proposed.plan.sound { playChime() }
+            let events = newBreaks.map { rest in
+                PomodoroEvent.focusCompleted(
+                    project: rest.project,
+                    isLongBreak: rest.isLong,
+                    breakMinutes: rest.isLong ? proposed.plan.longMinutes : proposed.plan.shortMinutes
+                )
+            }
+            onPomodoroEvents(events)
+        }
         if proposed.runningCount == 0 {
             awaySince = nil
             idleNotice = nil

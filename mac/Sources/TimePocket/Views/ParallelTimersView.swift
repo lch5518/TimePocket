@@ -40,10 +40,11 @@ struct ParallelTimersView: View {
         let name = store.ledger.name(timer.project)
         let plan = store.ledger.plan
         let resting = timer.rest != nil
+        let restReady = timer.rest.map { store.now >= $0.end } ?? false
         let resume = timer.rest.map { $0.end > store.now ? L10n.skipBreak : L10n.nextFocus } ?? L10n.resume
         let toggleTitle = timer.running ? L10n.pause : resume
         let finishTitle = resting ? L10n.endCycle : L10n.finish
-        let symbol = resting ? "cup.and.saucer.fill" : (timer.running ? "flame.fill" : "pause.fill")
+        let symbol = resting ? (restReady ? "checkmark.circle.fill" : "cup.and.saucer.fill") : (timer.running ? "flame.fill" : "pause.fill")
         let tint = store.ledger.tintColor(for: timer.project)
         return HStack(spacing: 7) {
             Image(systemName: symbol).foregroundStyle(timer.running ? tint : Color.secondary)

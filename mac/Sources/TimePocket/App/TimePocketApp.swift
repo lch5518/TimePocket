@@ -54,6 +54,7 @@ enum WindowHost {
 final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSWindowDelegate {
     private var store: FocusStore!
     private let updater = AppUpdater()
+    private let pomodoroNotifier = PomodoroNotifier()
     private let settingsNav = SettingsNavigation()
     private let historyState = HistoryViewState()
     private var item: NSStatusItem!
@@ -116,6 +117,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         popover.behavior = .transient
         popover.delegate = self
         store.playChime = { NSSound(named: NSSound.Name("Glass"))?.play() }
+        store.playBreakChime = {
+            (NSSound(named: NSSound.Name("Hero")) ?? NSSound(named: NSSound.Name("Ping")) ?? NSSound(named: NSSound.Name("Glass")))?.play()
+        }
+        pomodoroNotifier.onStartFocus = { [weak self] projectID in
+            self?.store.perform { try self?.store.select(projectID) }
+        }
+        store.requestNotifications = { [weak self] in
+            guard let self, !self.isDemo else { return }
+            self.pomodoroNotifier.prepareAndRequestAuthorization(language: self.store.language)
+        }
+        store.onPomodoroEvents = { [weak self] events in
+            guard let self, !self.isDemo else { return }
+            self.pomodoroNotifier.deliver(events, ledger: self.store.ledger, language: self.store.language)
+        }
+        if !isDemo && store.ledger.plan.enabled {
+            pomodoroNotifier.prepareAndRequestAuthorization(language: store.language)
+        }
         store.refresh = { [weak self] in self?.render() }
         store.languageChanged = { [weak self] in
             guard let self else { return }

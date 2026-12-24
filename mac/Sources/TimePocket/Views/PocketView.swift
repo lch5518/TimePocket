@@ -150,7 +150,7 @@ struct PocketView: View {
             ScrollView {
                 VStack(spacing:0) {
                 ForEach(Array(items.enumerated()),id:\.element.id) { index,p in
-                    ProjectRow(p:p, tint:store.ledger.tintColor(for: p.id), timer:store.ledger.timer(for: p.id), seconds:totals.byProject[p.id] ?? 0,
+                    ProjectRow(p:p, tint:store.ledger.tintColor(for: p.id), timer:store.ledger.timer(for: p.id), now:store.now, seconds:totals.byProject[p.id] ?? 0,
                                selected:keyboard && selected == p.id) {
                         store.perform { try store.select(p.id) }
                     }
@@ -222,6 +222,7 @@ private struct ProjectRow: View {
     let p: Project
     let tint: Color
     let timer: ProjectTimer?
+    let now: Date
     let seconds: TimeInterval
     let selected: Bool
     let choose: () -> Void
@@ -229,8 +230,9 @@ private struct ProjectRow: View {
     var body: some View {
         let live = timer != nil
         let running = timer?.running == true
-        let icon = timer?.rest != nil ? "cup.and.saucer" : (running ? "waveform" : "pause.circle")
-        let state = timer?.rest.map { $0.isLong ? L10n.longBreak : L10n.shortBreak } ?? (running ? L10n.running : L10n.paused)
+        let restReady = timer?.rest.map { now >= $0.end } ?? false
+        let icon = timer?.rest != nil ? (restReady ? "checkmark.circle" : "cup.and.saucer") : (running ? "waveform" : "pause.circle")
+        let state = timer?.rest.map { restReady ? L10n.ready : ($0.isLong ? L10n.longBreak : L10n.shortBreak) } ?? (running ? L10n.running : L10n.paused)
         HStack(spacing: 9) {
             Image(systemName: live ? icon : (over ? "line.3.horizontal" : "folder"))
                 .font(.system(size: 14, weight: .medium))
