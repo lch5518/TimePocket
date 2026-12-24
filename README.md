@@ -6,19 +6,19 @@
 
 <p align="center">
   <strong>Pick a project. Start the clock. See where your week went.</strong><br>
-  A focus timer for the Mac menu bar and your phone. Works offline, without an account.
+  A native focus timer for the Mac menu bar — offline, private, and account-free.
 </p>
 
 <p align="center">
   <a href="#macos"><img src="docs/images/macos.svg" alt="macOS 1.5.0"></a>
-  <a href="#ios-and-android"><img src="docs/images/mobile.svg" alt="iOS and Android 0.2.7"></a>
+  <a href="#mobile-experimental-preview"><img src="docs/images/mobile.svg" alt="Mobile preview 0.2.7"></a>
   <a href="LICENSE"><img src="docs/images/license.svg" alt="MIT License"></a>
 </p>
 
 <p align="center">
   <a href="#get-started"><strong>Get started</strong></a> &nbsp;·&nbsp;
   <a href="#macos">Mac</a> &nbsp;·&nbsp;
-  <a href="#ios-and-android">Mobile</a> &nbsp;·&nbsp;
+  <a href="#mobile-experimental-preview">Mobile preview</a> &nbsp;·&nbsp;
   <a href="#your-data">Your data</a> &nbsp;·&nbsp;
   <a href="#contributing">Contribute</a>
 </p>
@@ -65,7 +65,9 @@ Switch between English and Korean, configure menu bar time display and parallel 
 
 [Install on Mac](#install-on-mac) · [Mac guide](mac/README.md)
 
-## iOS and Android
+## Mobile (Experimental Preview)
+
+> **Experimental developer preview (`0.2.7`)** — The React Native / Expo mobile planner is a separate local experiment in Korean (no App Store / TestFlight build and no sync with Mac yet).
 
 Tap anywhere on a project card to start. The large clock shows the current session, with today's total underneath. Both clocks exclude pauses and time spent on separate tasks. Tap **Finish** to save immediately. You can add a note later.
 

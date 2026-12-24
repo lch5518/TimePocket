@@ -48,7 +48,7 @@ For installer test builds and signed GitHub releases, see the [Mac release guide
 3. Click any project row to start it. Click another to run it alongside the first. Clicking a running project selects its timer. Clicking a paused project resumes it.
 4. Drag projects to reorder them, or use the arrows in **Settings → Projects**. Archiving a project preserves its history.
 
-English is the default for new installs and upgrades from 1.0.0. Use **Settings → General → Language** to switch between English and Korean. All app windows update immediately and the choice persists. Names, notes, records and running sessions stay intact. System dialogs may follow the macOS language.
+On first launch, Time Pocket matches Korean on Korean-language Macs and defaults to English otherwise. Use **Settings → General → Language** to switch between English and Korean at any time. All app windows update immediately and the choice persists. Names, notes, records and running sessions stay intact. System dialogs may follow the macOS language.
 
 ## Read the menu bar
 

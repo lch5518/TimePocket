@@ -6,13 +6,15 @@ final class LocalizationTests: XCTestCase {
         let id = "TimePocket.tests.\(UUID().uuidString)"
         let prefs = try XCTUnwrap(UserDefaults(suiteName:id))
         defer { prefs.removePersistentDomain(forName:id) }
-        XCTAssertEqual(AppLanguage.read(from:prefs), .english)
+        XCTAssertEqual(AppLanguage.read(from:prefs, preferredLanguages:["en-US"]), .english)
+        XCTAssertEqual(AppLanguage.read(from:prefs, preferredLanguages:["ko-KR", "en-US"]), .korean)
+        XCTAssertEqual(AppLanguage.read(from:prefs, preferredLanguages:["ja-JP"]), .english)
         AppLanguage.korean.save(to:prefs)
-        XCTAssertEqual(AppLanguage.read(from:try XCTUnwrap(UserDefaults(suiteName:id))), .korean)
+        XCTAssertEqual(AppLanguage.read(from:try XCTUnwrap(UserDefaults(suiteName:id)), preferredLanguages:["en-US"]), .korean)
         AppLanguage.english.save(to:prefs)
-        XCTAssertEqual(AppLanguage.read(from:prefs), .english)
+        XCTAssertEqual(AppLanguage.read(from:prefs, preferredLanguages:["ko-KR"]), .english)
         prefs.set("unsupported", forKey:"TimePocket.interfaceLanguage")
-        XCTAssertEqual(AppLanguage.read(from:prefs), .english)
+        XCTAssertEqual(AppLanguage.read(from:prefs, preferredLanguages:["ko-KR"]), .english)
     }
 
     func testLocalizedTimeLabels() {

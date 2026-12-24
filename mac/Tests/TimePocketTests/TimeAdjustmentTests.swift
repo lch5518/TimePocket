@@ -442,8 +442,9 @@ final class TimeAdjustmentTests: XCTestCase {
             b = try $0.saveProject("Beta")
         }
 
-        let end = Date().addingTimeInterval(-120)
-        let start = end.addingTimeInterval(-3600) // 60m session on Alpha
+        // Anchor at yesterday noon so the 60-minute session never crosses midnight even when tests run at 00:01–00:59.
+        let end = Calendar.current.startOfDay(for: Date()).addingTimeInterval(-12 * 3600)
+        let start = end.addingTimeInterval(-3600) // 11:00–12:00 yesterday on Alpha
         let session = Session(project: a, spans: [Span(start: start, end: end)])
         try store.change { $0.history.append(session) }
         try store.addAdjustment(project: a, date: end, seconds: -1800, note: "Away 30m")

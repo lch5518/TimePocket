@@ -9,8 +9,16 @@ enum AppLanguage: String, CaseIterable, Identifiable {
     var displayName: String { self == .english ? "English" : "한국어" }
     var locale: Locale { Locale(identifier: self == .english ? "en_US" : "ko_KR") }
 
-    static func read(from defaults: UserDefaults) -> Self {
-        defaults.string(forKey: preference).flatMap(Self.init(rawValue:)) ?? .english
+    static func systemDefault(preferredLanguages: [String] = Locale.preferredLanguages) -> Self {
+        guard let first = preferredLanguages.first?.lowercased() else { return .english }
+        return first.hasPrefix("ko") ? .korean : .english
+    }
+
+    static func read(from defaults: UserDefaults, preferredLanguages: [String] = Locale.preferredLanguages) -> Self {
+        if let raw = defaults.string(forKey: preference) {
+            return Self(rawValue: raw) ?? .english
+        }
+        return systemDefault(preferredLanguages: preferredLanguages)
     }
     func save(to defaults: UserDefaults) { defaults.set(rawValue, forKey: Self.preference) }
     static var current: Self { read(from: .standard) }
