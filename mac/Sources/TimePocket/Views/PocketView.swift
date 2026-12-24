@@ -17,7 +17,7 @@ struct PocketView: View {
         VStack(alignment: .leading, spacing: 0) {
             header
             if let updater {
-                UpdateBannerView(updater: updater, recoveryActive: store.recovery != nil)
+                UpdateBannerView(updater: updater, language: store.language, recoveryActive: store.recovery != nil)
             }
             if let warning = store.message ?? problem {
                 HStack {
@@ -268,10 +268,18 @@ private struct RecoveryView: View {
 
 private struct UpdateBannerView: View {
     @ObservedObject var updater: AppUpdater
+    let language: AppLanguage
     let recoveryActive: Bool
 
+    private var isError: Bool {
+        if case .failed = updater.state { return true }
+        return false
+    }
+
     var body: some View {
+        let _ = language
         if updater.shouldShowBanner {
+            let tint: Color = isError ? .red : .orange
             VStack(alignment: .leading, spacing: 6) {
                 switch updater.state {
                 case .available(let release):
@@ -334,16 +342,55 @@ private struct UpdateBannerView: View {
                         .controlSize(.small)
                         .panelAction(prominent: true)
                     }
+                case .failed(let error, let release):
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(alignment: .top, spacing: 8) {
+                            Image(systemName: "exclamationmark.triangle.fill")
+                                .foregroundStyle(.red)
+                                .padding(.top, 1)
+                            Text(error.message(in: language))
+                                .font(.caption)
+                                .foregroundStyle(.red)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 4)
+                            Button { updater.dismissBanner() } label: {
+                                Image(systemName: "xmark")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(L10n.close)
+                        }
+                        HStack(spacing: 8) {
+                            if let release {
+                                Text("v\(release.version.description)")
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                    .monospacedDigit()
+                            }
+                            Spacer()
+                            Button(L10n.tryAgain) {
+                                if release != nil {
+                                    updater.installAvailableUpdate(recoveryActive: recoveryActive)
+                                } else {
+                                    updater.checkForUpdates(userInitiated: true)
+                                }
+                            }
+                            .controlSize(.small)
+                            .panelAction(prominent: true)
+                            .disabled(recoveryActive)
+                        }
+                    }
                 default:
                     EmptyView()
                 }
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 8)
-            .background(Color.orange.opacity(0.11), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .background(tint.opacity(0.11), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(Color.orange.opacity(0.24), lineWidth: 1)
+                    .strokeBorder(tint.opacity(0.24), lineWidth: 1)
                     .allowsHitTesting(false)
             }
             .padding(.bottom, 8)

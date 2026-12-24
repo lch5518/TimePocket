@@ -324,11 +324,13 @@ extension L10n {
         AppLanguage.current.choose("Downloads are verified with SHA-256, Developer ID and Apple notarization. Running timers pause safely before restarting.",
                                    "다운로드한 파일은 SHA-256, Developer ID 서명 및 Apple 공증을 모두 검증합니다. 진행 중인 타이머는 재시작 전에 안전하게 일시정지돼요.")
     }
-    static var updateCheckFailed: String { AppLanguage.current.choose("Couldn’t check for updates right now.", "지금은 업데이트를 확인할 수 없어요.") }
-    static var updateDownloadFailed: String { AppLanguage.current.choose("Couldn’t download the update.", "업데이트 파일을 내려받지 못했어요.") }
-    static var updateChecksumMismatch: String { AppLanguage.current.choose("The downloaded update didn’t match its SHA-256 checksum.", "다운로드한 파일의 SHA-256 체크섬이 일치하지 않아요.") }
-    static var updateVerifyFailed: String { AppLanguage.current.choose("Couldn’t verify the update package.", "업데이트 패키지를 확인할 수 없어요.") }
-    static var updateSignatureFailed: String { AppLanguage.current.choose("The update failed Apple Developer ID or notarization verification.", "Apple Developer ID 서명 또는 공증 검증에 실패했어요.") }
-    static var updateInstallFailed: String { AppLanguage.current.choose("Couldn’t prepare the updated app.", "업데이트 앱을 준비하지 못했어요.") }
+    static var updateCheckFailed: String { UpdateError.checkFailed.message(in: .current) }
+    static var updateDownloadFailed: String { UpdateError.downloadFailed.message(in: .current) }
+    static var updateChecksumMismatch: String { UpdateError.checksumMismatch.message(in: .current) }
+    static var updateVerifyFailed: String { UpdateError.verifyFailed.message(in: .current) }
+    static var updateSignatureFailed: String { UpdateError.signatureFailed.message(in: .current) }
+    static var updateInstallFailed: String { UpdateError.installFailed.message(in: .current) }
+    static var updateCloseDialogsFirst: String { UpdateError.closeDialogsFirst.message(in: .current) }
+    static var updateRestartBlocked: String { UpdateError.restartBlocked.message(in: .current) }
     static var tryAgain: String { AppLanguage.current.choose("Try Again", "다시 시도") }
 }

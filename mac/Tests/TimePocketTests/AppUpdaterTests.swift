@@ -215,8 +215,11 @@ final class AppUpdaterTests: XCTestCase {
         let checksumData = Data("\(expectedDigest)  TimePocket-1.4.0-arm64.dmg\n".utf8)
 
         let stagedTarget = FileManager.default.temporaryDirectory.appendingPathComponent("staged-\(UUID().uuidString).app")
+        let sawInstalling = LockedBox(false)
+        let terminated = LockedBox(false)
 
-        let updater = AppUpdater(
+        var updater: AppUpdater!
+        updater = AppUpdater(
             currentVersion: AppVersion(1, 3, 0),
             defaults: defaults,
             bundleURL: FileManager.default.temporaryDirectory.appendingPathComponent("Time Pocket.app"),
@@ -238,8 +241,16 @@ final class AppUpdaterTests: XCTestCase {
                 XCTAssertTrue(FileManager.default.fileExists(atPath: dmgURL.path))
                 return .staged(stagedTarget)
             },
-            performSwapAndQuit: { url in
+            hasOpenModalOrSheet: { false },
+            launchSwapHelper: { url in
                 swappedURL.withLock { $0 = url }
+                return nil
+            },
+            requestTerminate: {
+                if case .installing = updater.state {
+                    sawInstalling.withLock { $0 = true }
+                }
+                terminated.withLock { $0 = true }
             },
             nowProvider: { now }
         )
@@ -268,23 +279,39 @@ final class AppUpdaterTests: XCTestCase {
         try await Task.sleep(for: .milliseconds(50))
         XCTAssertEqual(fetchCount.value, 1)
 
-        // Recovery blocks install cleanly
+        // Recovery blocks install cleanly while keeping release available for retry
         updater.installAvailableUpdate(recoveryActive: true)
-        if case .failed = updater.state {} else { XCTFail("Expected recovery failure") }
+        if case .failed(.recoveryRequired, let rel) = updater.state {
+            XCTAssertEqual(rel?.version, AppVersion(1, 4, 0))
+        } else {
+            XCTFail("Expected recovery failure preserving release")
+        }
 
         // User-initiated check clears dismissal and restores available state
         updater.checkForUpdates(userInitiated: true)
-        try await waitUntil { updater.state.availableRelease?.version == AppVersion(1, 4, 0) }
+        try await waitUntil {
+            if case .available(let rel) = updater.state { return rel.version == AppVersion(1, 4, 0) }
+            return false
+        }
         XCTAssertTrue(updater.shouldShowBanner)
 
-        // One-click install downloads, verifies checksum, stages, and invokes swap+quit
+        // One-click install downloads, verifies checksum, stages, and invokes swap+terminate
         updater.installAvailableUpdate(recoveryActive: false)
-        try await waitUntil { swappedURL.value == stagedTarget }
-        XCTAssertEqual(updater.state, .installing(updater.state.availableRelease!))
+        try await waitUntil { terminated.value }
+        XCTAssertEqual(swappedURL.value, stagedTarget)
+        XCTAssertTrue(sawInstalling.value)
+        // Because requestTerminate returns in-process in tests, updater recovers cleanly instead of staying stuck in .installing
+        try await waitUntil { !updater.state.isBusy }
+        if case .failed(.restartBlocked, let rel) = updater.state {
+            XCTAssertEqual(rel?.version, AppVersion(1, 4, 0))
+        } else {
+            XCTFail("Expected restartBlocked recovery state, got \(updater.state)")
+        }
+        XCTAssertTrue(updater.shouldShowBanner)
     }
 
     @MainActor
-    func testUpdaterRejectsChecksumMismatch() async throws {
+    func testUpdaterRejectsChecksumMismatchAndKeepsBannerVisible() async throws {
         let suiteName = "app.timepocket.tests.updater.mismatch.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
         defer { defaults.removePersistentDomain(forName: suiteName) }
@@ -314,8 +341,13 @@ final class AppUpdaterTests: XCTestCase {
                     targetBundleURL: target
                 )
             },
-            performSwapAndQuit: { _ in
+            hasOpenModalOrSheet: { false },
+            launchSwapHelper: { _ in
                 XCTFail("Swap must never run on checksum mismatch")
+                return nil
+            },
+            requestTerminate: {
+                XCTFail("Terminate must never run on checksum mismatch")
             }
         )
 
@@ -326,10 +358,150 @@ final class AppUpdaterTests: XCTestCase {
             if case .failed = updater.state { return true }
             return false
         }
-        if case .failed(let msg) = updater.state {
-            XCTAssertEqual(msg, L10n.updateChecksumMismatch)
+        if case .failed(let error, let release) = updater.state {
+            XCTAssertEqual(error, .checksumMismatch)
+            XCTAssertEqual(error.message(in: .current), L10n.updateChecksumMismatch)
+            XCTAssertEqual(release?.version, AppVersion(1, 4, 0))
+            XCTAssertTrue(updater.shouldShowBanner)
         } else {
             XCTFail("Expected checksum mismatch error")
+        }
+    }
+
+    @MainActor
+    func testUpdaterCancellationWithURLErrorReturnsToAvailable() async throws {
+        let suiteName = "app.timepocket.tests.updater.cancel.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let releasesData = sampleReleasesJSON()
+        let checksumData = Data((String(repeating: "a", count: 64) + "  TimePocket-1.4.0-arm64.dmg\n").utf8)
+
+        let updater = AppUpdater(
+            currentVersion: AppVersion(1, 3, 0),
+            defaults: defaults,
+            bundleURL: FileManager.default.temporaryDirectory.appendingPathComponent("Time Pocket.app"),
+            fetchData: { url in
+                if url.pathExtension == "sha256" { return checksumData }
+                return releasesData
+            },
+            downloadFile: { _, _, _ in
+                throw URLError(.cancelled)
+            },
+            hasOpenModalOrSheet: { false },
+            launchSwapHelper: { _ in nil },
+            requestTerminate: {}
+        )
+
+        updater.checkForUpdates(userInitiated: true)
+        try await waitUntil {
+            if case .available = updater.state { return true }
+            return false
+        }
+        updater.installAvailableUpdate(recoveryActive: false)
+        try await waitUntil { !updater.state.isBusy }
+
+        if case .available(let release) = updater.state {
+            XCTAssertEqual(release.version, AppVersion(1, 4, 0))
+            XCTAssertTrue(updater.shouldShowBanner)
+        } else {
+            XCTFail("Cancelling via URLError.cancelled should return to .available, got \(updater.state)")
+        }
+        XCTAssertTrue(UpdateError.isCancellation(CancellationError()))
+        XCTAssertTrue(UpdateError.isCancellation(URLError(.cancelled)))
+        XCTAssertTrue(UpdateError.isCancellation(NSError(domain: NSURLErrorDomain, code: NSURLErrorCancelled)))
+        XCTAssertFalse(UpdateError.isCancellation(URLError(.timedOut)))
+    }
+
+    @MainActor
+    func testUpdaterBlocksOpenSheetsAndCleansUpHelperWhenRestartBlocked() async throws {
+        let suiteName = "app.timepocket.tests.updater.recovery.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("TimePocket-UpdaterRecovery-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let releasesData = sampleReleasesJSON()
+        let checksumData = Data((String(repeating: "b", count: 64) + "  TimePocket-1.4.0-arm64.dmg\n").utf8)
+
+        var modalOpen = true
+        let stagedApp = tempDir.appendingPathComponent(".TimePocket-update-staged.app", isDirectory: true)
+        let helperProcess = LockedBox<Process?>(nil)
+
+        let updater = AppUpdater(
+            currentVersion: AppVersion(1, 3, 0),
+            defaults: defaults,
+            bundleURL: tempDir.appendingPathComponent("Time Pocket.app"),
+            fetchData: { url in
+                if url.pathExtension == "sha256" { return checksumData }
+                return releasesData
+            },
+            downloadFile: { _, dest, _ in
+                try Data("dmg".utf8).write(to: dest)
+                return dest
+            },
+            stageUpdate: { _, _, _, _, _ in
+                try FileManager.default.createDirectory(at: stagedApp, withIntermediateDirectories: true)
+                return .staged(stagedApp)
+            },
+            hasOpenModalOrSheet: { modalOpen },
+            launchSwapHelper: { _ in
+                let proc = Process()
+                proc.executableURL = URL(fileURLWithPath: "/bin/sleep")
+                proc.arguments = ["30"]
+                try proc.run()
+                helperProcess.withLock { $0 = proc }
+                return proc
+            },
+            requestTerminate: {
+                // Simulates NSApp.terminate returning without quitting (sheet/cancelled save).
+            }
+        )
+
+        updater.checkForUpdates(userInitiated: true)
+        try await waitUntil {
+            if case .available = updater.state { return true }
+            return false
+        }
+
+        // Case 1: modal/sheet already open blocks immediately before downloading
+        updater.installAvailableUpdate(recoveryActive: false)
+        if case .failed(.closeDialogsFirst, let rel) = updater.state {
+            XCTAssertEqual(rel?.version, AppVersion(1, 4, 0))
+            XCTAssertTrue(updater.shouldShowBanner)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: stagedApp.path))
+        } else {
+            XCTFail("Expected closeDialogsFirst error, got \(updater.state)")
+        }
+
+        // Case 2: modal closes, install runs, terminate returns without quitting -> helper terminated, staged app removed, retryable
+        modalOpen = false
+        updater.installAvailableUpdate(recoveryActive: false)
+        try await waitUntil {
+            if case .failed(.restartBlocked, _) = updater.state { return true }
+            return false
+        }
+        let proc = try XCTUnwrap(helperProcess.value)
+        proc.waitUntilExit()
+        XCTAssertFalse(proc.isRunning)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: stagedApp.path))
+        XCTAssertFalse(updater.state.isBusy)
+        XCTAssertTrue(updater.shouldShowBanner)
+    }
+
+    func testUpdateErrorMessagesAreBilingual() {
+        let cases: [UpdateError] = [
+            .checkFailed, .downloadFailed, .checksumMismatch, .verifyFailed,
+            .signatureFailed, .installFailed, .closeDialogsFirst, .restartBlocked, .recoveryRequired
+        ]
+        for err in cases {
+            let en = err.message(in: .english)
+            let ko = err.message(in: .korean)
+            XCTAssertFalse(en.isEmpty)
+            XCTAssertFalse(ko.isEmpty)
+            XCTAssertNotEqual(en, ko)
         }
     }
 

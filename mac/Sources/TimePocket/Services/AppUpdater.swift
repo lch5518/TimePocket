@@ -55,6 +55,51 @@ struct CodeSignatureInfo: Equatable, Sendable {
     let hasDeveloperIDAuthority: Bool
 }
 
+enum UpdateError: Error, Equatable, Sendable {
+    case checkFailed
+    case downloadFailed
+    case checksumMismatch
+    case verifyFailed
+    case signatureFailed
+    case installFailed
+    case closeDialogsFirst
+    case restartBlocked
+    case recoveryRequired
+    case custom(String)
+
+    func message(in language: AppLanguage) -> String {
+        switch self {
+        case .checkFailed:
+            return language.choose("Couldn’t check for updates right now.", "지금은 업데이트를 확인할 수 없어요.")
+        case .downloadFailed:
+            return language.choose("Couldn’t download the update.", "업데이트 파일을 내려받지 못했어요.")
+        case .checksumMismatch:
+            return language.choose("The downloaded update didn’t match its SHA-256 checksum.", "다운로드한 파일의 SHA-256 체크섬이 일치하지 않아요.")
+        case .verifyFailed:
+            return language.choose("Couldn’t verify the update package.", "업데이트 패키지를 확인할 수 없어요.")
+        case .signatureFailed:
+            return language.choose("The update failed Apple Developer ID or notarization verification.", "Apple Developer ID 서명 또는 공증 검증에 실패했어요.")
+        case .installFailed:
+            return language.choose("Couldn’t prepare the updated app.", "업데이트 앱을 준비하지 못했어요.")
+        case .closeDialogsFirst:
+            return language.choose("Close any open dialogs or sheets before installing the update.", "열려 있는 창이나 시트를 닫은 뒤 업데이트를 설치해 주세요.")
+        case .restartBlocked:
+            return language.choose("Time Pocket couldn’t quit to finish installing. Close open dialogs and try again.", "업데이트를 마치기 위해 앱을 종료하지 못했어요. 열려 있는 창을 닫고 다시 시도해 주세요.")
+        case .recoveryRequired:
+            return language.choose("Review the pending focus end time first.", "확인이 필요한 몰입 시간을 먼저 처리해 주세요.")
+        case .custom(let text):
+            return text
+        }
+    }
+
+    static func isCancellation(_ error: Error) -> Bool {
+        if error is CancellationError { return true }
+        if let urlError = error as? URLError, urlError.code == .cancelled { return true }
+        let nsError = error as NSError
+        return nsError.domain == NSURLErrorDomain && nsError.code == NSURLErrorCancelled
+    }
+}
+
 enum UpdateInstaller {
     static let expectedBundleIdentifier = "app.timepocket.mac"
     static let expectedTeamIdentifier = "2T7ZP3279A"
@@ -262,7 +307,7 @@ fi
     ) throws -> PrepareResult {
         let actualHash = try sha256Hex(of: dmgURL)
         guard actualHash.caseInsensitiveCompare(expectedSHA256) == .orderedSame else {
-            throw Problem(L10n.updateChecksumMismatch)
+            throw UpdateError.checksumMismatch
         }
 
         let fm = FileManager.default
@@ -281,12 +326,12 @@ fi
             "-mountpoint", mountDir.path, dmgURL.path
         ])
         guard attach.status == 0 else {
-            throw Problem(L10n.updateVerifyFailed)
+            throw UpdateError.verifyFailed
         }
 
         let mountedApp = mountDir.appendingPathComponent("Time Pocket.app", isDirectory: true)
         guard fm.fileExists(atPath: mountedApp.path) else {
-            throw Problem(L10n.updateVerifyFailed)
+            throw UpdateError.verifyFailed
         }
 
         // 1. Verify bundle identifier & version (> currentVersion)
@@ -299,13 +344,13 @@ fi
               let parsedVer = AppVersion(parsing: shortVer),
               parsedVer == release.version,
               parsedVer > currentVersion else {
-            throw Problem(L10n.updateVerifyFailed)
+            throw UpdateError.verifyFailed
         }
 
         // 2. Verify strict deep code signature
         let verifySig = try runProcess("/usr/bin/codesign", arguments: ["--verify", "--deep", "--strict", mountedApp.path])
         guard verifySig.status == 0 else {
-            throw Problem(L10n.updateSignatureFailed)
+            throw UpdateError.signatureFailed
         }
 
         // 3. Verify pinned Developer ID Team Identifier
@@ -314,13 +359,13 @@ fi
         guard inspectSig.status == 0,
               sigInfo.hasDeveloperIDAuthority,
               sigInfo.teamIdentifier == expectedTeamID else {
-            throw Problem(L10n.updateSignatureFailed)
+            throw UpdateError.signatureFailed
         }
 
         // 4. Verify Apple notarization / Gatekeeper assessment
         let assess = try runProcess("/usr/sbin/spctl", arguments: ["--assess", "--type", "execute", "--verbose", mountedApp.path])
         guard assess.status == 0 else {
-            throw Problem(L10n.updateSignatureFailed)
+            throw UpdateError.signatureFailed
         }
 
         // 5. If installed app location is writable, stage an atomic copy on the same filesystem.
@@ -330,12 +375,12 @@ fi
             let copy = try runProcess("/usr/bin/ditto", arguments: [mountedApp.path, stagedURL.path])
             guard copy.status == 0 else {
                 try? fm.removeItem(at: stagedURL)
-                throw Problem(L10n.updateInstallFailed)
+                throw UpdateError.installFailed
             }
             let recheck = try runProcess("/usr/bin/codesign", arguments: ["--verify", "--deep", "--strict", stagedURL.path])
             guard recheck.status == 0 else {
                 try? fm.removeItem(at: stagedURL)
-                throw Problem(L10n.updateSignatureFailed)
+                throw UpdateError.signatureFailed
             }
             return .staged(stagedURL)
         }
@@ -434,7 +479,7 @@ private final class DownloadSessionBridge: NSObject, URLSessionDownloadDelegate,
 
     func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
         if let http = downloadTask.response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-            finish(.failure(Problem(L10n.updateDownloadFailed)))
+            finish(.failure(UpdateError.downloadFailed))
             return
         }
         do {
@@ -465,7 +510,7 @@ final class AppUpdater: ObservableObject {
         case verifying(ReleaseInfo)
         case installing(ReleaseInfo)
         case manualInstall(ReleaseInfo, dmgURL: URL)
-        case failed(String)
+        case failed(UpdateError, release: ReleaseInfo?)
 
         var isBusy: Bool {
             switch self {
@@ -477,6 +522,8 @@ final class AppUpdater: ObservableObject {
         var availableRelease: ReleaseInfo? {
             switch self {
             case .available(let r), .downloading(let r, _), .verifying(let r), .installing(let r), .manualInstall(let r, _):
+                return r
+            case .failed(_, let r):
                 return r
             default:
                 return nil
@@ -494,7 +541,9 @@ final class AppUpdater: ObservableObject {
     private let fetchData: @Sendable (URL) async throws -> Data
     private let downloadFile: @Sendable (URL, URL, @escaping @Sendable (Double) -> Void) async throws -> URL
     private let stageUpdate: @Sendable (URL, String, ReleaseInfo, AppVersion, URL) throws -> UpdateInstaller.PrepareResult
-    private let performSwapAndQuit: @MainActor (URL) throws -> Void
+    private let hasOpenModalOrSheet: @MainActor () -> Bool
+    private let launchSwapHelper: @MainActor (URL) throws -> Process?
+    private let requestTerminate: @MainActor () -> Void
     private let nowProvider: () -> Date
     private var activeTask: Task<Void, Never>?
 
@@ -509,6 +558,8 @@ final class AppUpdater: ObservableObject {
     var shouldShowBanner: Bool {
         switch state {
         case .available(let release):
+            return dismissedVersion != release.version
+        case .failed(_, let release?):
             return dismissedVersion != release.version
         case .downloading, .verifying, .installing, .manualInstall:
             return true
@@ -528,7 +579,9 @@ final class AppUpdater: ObservableObject {
         fetchData: (@Sendable (URL) async throws -> Data)? = nil,
         downloadFile: (@Sendable (URL, URL, @escaping @Sendable (Double) -> Void) async throws -> URL)? = nil,
         stageUpdate: (@Sendable (URL, String, ReleaseInfo, AppVersion, URL) throws -> UpdateInstaller.PrepareResult)? = nil,
-        performSwapAndQuit: (@MainActor (URL) throws -> Void)? = nil,
+        hasOpenModalOrSheet: (@MainActor () -> Bool)? = nil,
+        launchSwapHelper: (@MainActor (URL) throws -> Process?)? = nil,
+        requestTerminate: (@MainActor () -> Void)? = nil,
         nowProvider: @escaping () -> Date = Date.init
     ) {
         self.currentVersion = currentVersion
@@ -548,7 +601,7 @@ final class AppUpdater: ObservableObject {
             request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
             let (data, response) = try await URLSession.shared.data(for: request)
             guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-                throw Problem(L10n.updateCheckFailed)
+                throw UpdateError.checkFailed
             }
             return data
         }
@@ -565,12 +618,17 @@ final class AppUpdater: ObservableObject {
                 targetBundleURL: target
             )
         }
-        self.performSwapAndQuit = performSwapAndQuit ?? { stagedURL in
-            _ = try UpdateInstaller.launchAtomicSwap(
+        self.hasOpenModalOrSheet = hasOpenModalOrSheet ?? {
+            NSApp.modalWindow != nil || NSApp.windows.contains { $0.attachedSheet != nil }
+        }
+        self.launchSwapHelper = launchSwapHelper ?? { stagedURL in
+            try UpdateInstaller.launchAtomicSwap(
                 currentPID: ProcessInfo.processInfo.processIdentifier,
                 targetBundleURL: bundleURL,
                 stagedBundleURL: stagedURL
             )
+        }
+        self.requestTerminate = requestTerminate ?? {
             NSApp.terminate(nil)
         }
     }
@@ -607,11 +665,11 @@ final class AppUpdater: ObservableObject {
                 } else {
                     self.state = .upToDate(checked)
                 }
-            } catch is CancellationError {
-                self.state = previousState
             } catch {
-                if userInitiated {
-                    self.state = .failed(L10n.updateCheckFailed)
+                if UpdateError.isCancellation(error) {
+                    self.state = previousState
+                } else if userInitiated {
+                    self.state = .failed(.checkFailed, release: previousState.availableRelease)
                 } else {
                     self.state = previousState
                 }
@@ -628,10 +686,15 @@ final class AppUpdater: ObservableObject {
         }
         guard !state.isBusy else { return }
         guard !recoveryActive else {
-            state = .failed(L10n.needsReview)
+            state = .failed(.recoveryRequired, release: release)
+            return
+        }
+        guard !hasOpenModalOrSheet() else {
+            state = .failed(.closeDialogsFirst, release: release)
             return
         }
 
+        dismissedVersion = nil
         state = .downloading(release, progress: 0)
         let fetch = fetchData
         let download = downloadFile
@@ -653,7 +716,7 @@ final class AppUpdater: ObservableObject {
                 try Task.checkCancellation()
                 guard let checksumText = String(data: checksumData, encoding: .utf8),
                       let expectedHash = UpdateInstaller.parseSHA256(from: checksumText, expectedFilename: release.dmgName) else {
-                    throw Problem(L10n.updateChecksumMismatch)
+                    throw UpdateError.checksumMismatch
                 }
 
                 let dmgPath = tempDir.appendingPathComponent(release.dmgName)
@@ -669,24 +732,49 @@ final class AppUpdater: ObservableObject {
                 let prepared = try await Task.detached(priority: .userInitiated) {
                     try stage(dmgPath, expectedHash, release, current, target)
                 }.value
-                try Task.checkCancellation()
+                if Task.isCancelled {
+                    if case .staged(let stagedURL) = prepared {
+                        try? FileManager.default.removeItem(at: stagedURL)
+                    }
+                    throw CancellationError()
+                }
 
                 try? FileManager.default.removeItem(at: tempDir)
 
                 switch prepared {
                 case .staged(let stagedURL):
+                    if self.hasOpenModalOrSheet() {
+                        try? FileManager.default.removeItem(at: stagedURL)
+                        self.state = .failed(.closeDialogsFirst, release: release)
+                        break
+                    }
                     self.state = .installing(release)
-                    try self.performSwapAndQuit(stagedURL)
+                    let helper: Process?
+                    do {
+                        helper = try self.launchSwapHelper(stagedURL)
+                    } catch {
+                        try? FileManager.default.removeItem(at: stagedURL)
+                        throw UpdateError.installFailed
+                    }
+                    self.requestTerminate()
+                    // NSApp.terminate exits synchronously when accepted; if execution reaches here,
+                    // termination was ignored (e.g. an attached sheet or cancelled save). Clean up and recover.
+                    helper?.terminate()
+                    try? FileManager.default.removeItem(at: stagedURL)
+                    self.state = .failed(.restartBlocked, release: release)
                 case .manualDMG(let savedDMG):
                     self.state = .manualInstall(release, dmgURL: savedDMG)
                     NSWorkspace.shared.open(savedDMG)
                 }
-            } catch is CancellationError {
-                try? FileManager.default.removeItem(at: tempDir)
-                self.state = .available(release)
             } catch {
                 try? FileManager.default.removeItem(at: tempDir)
-                self.state = .failed(error.localizedDescription)
+                if UpdateError.isCancellation(error) {
+                    self.state = .available(release)
+                } else if let updateError = error as? UpdateError {
+                    self.state = .failed(updateError, release: release)
+                } else {
+                    self.state = .failed(.custom(error.localizedDescription), release: release)
+                }
             }
             self.activeTask = nil
         }

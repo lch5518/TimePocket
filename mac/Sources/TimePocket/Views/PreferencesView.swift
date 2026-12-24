@@ -127,7 +127,7 @@ struct PreferencesView: View {
                 if !store.parallel { LabeledContent(L10n.undoSwitch,value:L10n.withinTen) }
             }
             if let updater {
-                SoftwareUpdateSection(updater: updater, recoveryActive: store.recovery != nil)
+                SoftwareUpdateSection(updater: updater, language: store.language, recoveryActive: store.recovery != nil)
             } else {
                 Section {
                     LabeledContent("Time Pocket for Mac", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.4.0")
@@ -335,9 +335,11 @@ struct PreferencesView: View {
 
 private struct SoftwareUpdateSection: View {
     @ObservedObject var updater: AppUpdater
+    let language: AppLanguage
     let recoveryActive: Bool
 
     var body: some View {
+        let _ = language
         Section {
             LabeledContent("Time Pocket for Mac", value: updater.currentVersion.description)
             Toggle(L10n.autoCheckUpdates, isOn: $updater.autoCheckEnabled)
@@ -434,16 +436,30 @@ private struct SoftwareUpdateSection: View {
                 }
             }
             .padding(.vertical, 2)
-        case .failed(let message):
+        case .failed(let error, let release):
             VStack(alignment: .leading, spacing: 8) {
-                Text(message)
+                Text(error.message(in: language))
                     .font(.callout)
                     .foregroundStyle(.red)
                     .fixedSize(horizontal: false, vertical: true)
-                HStack {
+                HStack(spacing: 10) {
+                    if let release {
+                        Link(L10n.releaseNotes, destination: release.releaseURL)
+                            .font(.callout)
+                    }
                     Spacer()
-                    Button(L10n.tryAgain) { updater.checkForUpdates(userInitiated: true) }
-                        .pocketAction()
+                    if release != nil {
+                        Button(L10n.checkForUpdates) { updater.checkForUpdates(userInitiated: true) }
+                            .pocketAction()
+                        Button(L10n.tryAgain) {
+                            updater.installAvailableUpdate(recoveryActive: recoveryActive)
+                        }
+                        .pocketAction(prominent: true)
+                        .disabled(recoveryActive)
+                    } else {
+                        Button(L10n.tryAgain) { updater.checkForUpdates(userInitiated: true) }
+                            .pocketAction()
+                    }
                 }
             }
             .padding(.vertical, 2)
