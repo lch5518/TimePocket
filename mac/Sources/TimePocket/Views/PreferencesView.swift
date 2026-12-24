@@ -42,6 +42,7 @@ struct PreferencesView: View {
         let p = navigation.editingProjectID.flatMap { id in store.ledger.projects.first { $0.id == id } }
         _editing = State(initialValue: p)
         _name = State(initialValue: p?.name ?? "")
+        _pickedColor = State(initialValue: p.flatMap { store.ledger.projectColor(for: $0.id) })
     }
     @ViewBuilder private var sections: some View {
         #if compiler(>=6.2)
@@ -105,7 +106,7 @@ struct PreferencesView: View {
         if let p = store.ledger.projects.first(where: { $0.id == id }) {
             editing = p
             name = p.name
-            pickedColor = nil
+            pickedColor = store.ledger.projectColor(for: p.id)
         }
         Task { @MainActor in
             if navigation.editingProjectID == id {
@@ -221,20 +222,14 @@ struct PreferencesView: View {
     private var colorBinding: Binding<ProjectColor> {
         Binding(
             get: {
+                if let pickedColor { return pickedColor }
                 if let editing {
                     return store.ledger.projectColor(for: editing.id) ?? .orange
                 }
-                return pickedColor ?? ProjectColor.nextAuto(for: store.ledger.visible)
+                return ProjectColor.nextAuto(for: store.ledger.visible)
             },
             set: { newColor in
-                if let editing {
-                    attempt {
-                        try store.change { $0.setProjectColor(newColor, for: editing.id) }
-                        self.editing = store.ledger.projects.first { $0.id == editing.id }
-                    }
-                } else {
-                    pickedColor = newColor
-                }
+                pickedColor = newColor
             }
         )
     }
@@ -246,7 +241,7 @@ struct PreferencesView: View {
                     TextField(L10n.name,text:$name).textFieldStyle(.roundedBorder).onSubmit(saveName)
                     if editing != nil { Button(L10n.cancel) { editing = nil; name = ""; pickedColor = nil } }
                     Button(editing == nil ? L10n.add : L10n.save,action:saveName)
-                        .pocketAction(prominent: true).disabled(name.isEmpty)
+                        .pocketAction(prominent: true).disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 LabeledContent(L10n.projectColor) {
                     ProjectColorPicker(selection: colorBinding, language: store.language)
@@ -261,11 +256,11 @@ struct PreferencesView: View {
                             .fill(store.ledger.tintColor(for: p.id))
                             .frame(width: 9, height: 9)
                             .accessibilityHidden(true)
-                        Text(p.name).lineLimit(1).help(p.name)
+                        Text(p.name).lineLimit(1).fontWeight(editing?.id == p.id ? .semibold : .regular).help(p.name)
                         Spacer()
                         Button { move(p, -1) } label: { Image(systemName:"chevron.up") }.disabled(p.id == store.ledger.visible.first?.id).accessibilityLabel(L10n.up).help(L10n.up)
                         Button { move(p, 1) } label: { Image(systemName:"chevron.down") }.disabled(p.id == store.ledger.visible.last?.id).accessibilityLabel(L10n.down).help(L10n.down)
-                        Button(L10n.edit) { editing = p; name = p.name; pickedColor = nil }
+                        Button(L10n.edit) { editing = p; name = p.name; pickedColor = store.ledger.projectColor(for: p.id) }
                         Button(L10n.archive) { archive(p) }.disabled(store.ledger.timer(for: p.id) != nil)
                     }.buttonStyle(.borderless)
                 }
@@ -289,7 +284,9 @@ struct PreferencesView: View {
     }
 
     private func saveName() {
-        let color = editing == nil ? (pickedColor ?? ProjectColor.nextAuto(for: store.ledger.visible)) : nil
+        let color = editing == nil
+            ? (pickedColor ?? ProjectColor.nextAuto(for: store.ledger.visible))
+            : (pickedColor ?? editing.flatMap { store.ledger.projectColor(for: $0.id) })
         attempt {
             try store.change { _ = try $0.saveProject(name, id: editing?.id, color: color) }
             editing = nil; name = ""; pickedColor = nil
