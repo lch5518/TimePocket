@@ -101,12 +101,14 @@ Click the chart button or press Command-1 in the app. **History → Summary** op
 - Select a project in the sidebar or the donut legend. Shares include unassigned work in the denominator. Select all projects to clear the filter.
 - The calendar shows the most recent 26 weeks including this week. The bar chart spans the last 28 days through today. Both stay anchored to today. Hover for a duration or select a cell or bar for that day's summary.
 - Click a recent session to edit it. In **Review**, expand a session to inspect intervals and notes, edit it or delete it. Use the controls at the bottom of the window to pause, resume or finish the current timer.
+- **Project colors.** New projects automatically receive the least-used color from an 8-color palette, and legacy projects preserve their assigned colors across reordering and archiving. Customize a project's color in **Settings → Projects**; colors appear across the menu bar popover, parallel timers, Pomodoro progress bar, sidebar, donut chart, and filtered history charts.
+- **Manual time adjustments.** If you focused without starting the timer—or forgot to stop it—use **Adjust Time** in Focus History or right-click a project in the popover to add or subtract time for a specific day with an optional note. Subtractions never reduce another overlapping project's time and are trimmed automatically if deleting or editing a session would orphan them. Delete any adjustment from **History → Review**.
 
 ## Protect your records
 
 Finish all timers and breaks before exporting or restoring JSON in **Settings → Data**. Backups contain unencrypted notes. Restore replaces local records and preferences, so export the current data first. The system login setting is excluded from restore.
 
-**Before downgrading**, keep a v1 backup made before the first overlap. Version 1.2.0 reads legacy data and JSON backups. Starting multiple timers together or editing sessions on different projects to overlap upgrades storage to v2. Older versions cannot open v2.
+**Before downgrading**, export a backup first. Version 1.2.0 reads legacy data and JSON backups; starting multiple timers together or editing sessions on different projects to overlap upgrades storage to v2, which versions before 1.2.0 cannot open. Opening a 1.3+ database or backup in version 1.2.0 drops stored project colors and manual time adjustments on the next save.
 
 SQLite lives at `~/Library/Application Support/TimePocket/TimePocket.sqlite`. A state transition and its record updates share one transaction. During focus the app refreshes the last confirmed time about once a minute.
 
