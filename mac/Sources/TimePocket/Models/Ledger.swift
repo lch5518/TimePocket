@@ -227,10 +227,15 @@ struct Ledger: Codable, Equatable {
         guard adjustment.date >= Date(timeIntervalSince1970: 0), adjustment.date <= now else {
             throw Problem(L10n.invalidAdjustmentDate)
         }
+        let currentTotal = projectDayTotal(adjustment.project, on: adjustment.date, at: now, calendar: calendar)
         if adjustment.seconds < 0 {
-            let currentTotal = projectDayTotal(adjustment.project, on: adjustment.date, at: now, calendar: calendar)
             guard currentTotal + adjustment.seconds >= 0 else {
                 throw Problem(L10n.subtractExceedsTotal)
+            }
+        } else {
+            let dayLength = calendar.dateInterval(of: .day, for: adjustment.date)?.duration ?? TimeAdjustment.maxDuration
+            guard currentTotal + adjustment.seconds <= dayLength else {
+                throw Problem(L10n.addExceedsDayLength)
             }
         }
         var items = adjustments

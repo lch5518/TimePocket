@@ -13,8 +13,8 @@ struct TimeAdjustmentSheet: View {
     @State private var mode: Mode = .add
     @State private var project: UUID?
     @State private var date: Date
-    @State private var hours = 0
-    @State private var minutes = 30
+    @State private var hoursText = "0"
+    @State private var minutesText = "30"
     @State private var note = ""
     @State private var problem: String?
 
@@ -31,12 +31,22 @@ struct TimeAdjustmentSheet: View {
         store.ledger.projects.filter { !$0.archived || $0.id == initialProject }
     }
 
-    private var magnitude: TimeInterval {
-        TimeInterval(hours * 3600 + minutes * 60)
+    private var dayLength: TimeInterval {
+        Calendar.current.dateInterval(of: .day, for: date)?.duration ?? TimeAdjustment.maxDuration
     }
 
-    private var signedSeconds: TimeInterval {
-        mode == .add ? magnitude : -magnitude
+    private var parsedDuration: TimeAdjustment.DurationParseResult {
+        TimeAdjustment.parseDuration(hoursText: hoursText, minutesText: minutesText)
+    }
+
+    private var magnitude: TimeInterval? {
+        if case .valid(let seconds) = parsedDuration { return seconds }
+        return nil
+    }
+
+    private var signedSeconds: TimeInterval? {
+        guard let magnitude else { return nil }
+        return mode == .add ? magnitude : -magnitude
     }
 
     private var currentDayTotal: TimeInterval {
@@ -44,16 +54,31 @@ struct TimeAdjustmentSheet: View {
     }
 
     private var previewDayTotal: TimeInterval {
-        currentDayTotal + signedSeconds
+        guard let signedSeconds else { return currentDayTotal }
+        if mode == .subtract && currentDayTotal < abs(signedSeconds) {
+            return currentDayTotal + signedSeconds
+        }
+        return store.ledger.previewProjectDayTotal(project, on: date, adding: signedSeconds, at: store.time)
     }
 
     private var validationError: String? {
         if store.recovery != nil { return L10n.needsReview }
-        if magnitude == 0 { return L10n.adjustmentZeroDuration }
-        if mode == .subtract && currentDayTotal < magnitude {
-            return L10n.subtractExceedsTotal
+        switch parsedDuration {
+        case .invalid:
+            return L10n.invalidAdjustmentInput
+        case .zero:
+            return L10n.adjustmentZeroDuration
+        case .exceedsLimit:
+            return L10n.invalidAdjustmentDuration
+        case .valid(let seconds):
+            if mode == .subtract && currentDayTotal < seconds {
+                return L10n.subtractExceedsTotal
+            }
+            if mode == .add && currentDayTotal + seconds > dayLength {
+                return L10n.addExceedsDayLength
+            }
+            return nil
         }
-        return nil
     }
 
     var body: some View {
@@ -88,8 +113,8 @@ struct TimeAdjustmentSheet: View {
                             presetButton(120)
                         }
                         HStack(spacing: 12) {
-                            durationField(value: $hours, range: 0...23, unit: store.language.choose("h", "시간"), label: L10n.hours)
-                            durationField(value: $minutes, range: 0...59, unit: store.language.choose("m", "분"), label: L10n.minutes)
+                            durationField(text: $hoursText, step: 60, unit: store.language.choose("h", "시간"), label: L10n.hours)
+                            durationField(text: $minutesText, step: 1, unit: store.language.choose("m", "분"), label: L10n.minutes)
                         }
                     }
                 }
@@ -107,7 +132,7 @@ struct TimeAdjustmentSheet: View {
                             .foregroundStyle(.tertiary)
                         Text(Clock.brief(max(0, previewDayTotal), language: store.language))
                             .fontWeight(.semibold)
-                            .foregroundStyle(previewDayTotal < 0 ? Color.red : (mode == .add && magnitude > 0 ? Color.orange : Color.primary))
+                            .foregroundStyle(previewDayTotal < 0 || (mode == .add && previewDayTotal > dayLength) ? Color.red : (mode == .add && magnitude != nil ? Color.orange : Color.primary))
                             .monospacedDigit()
                     }
                 }
@@ -136,16 +161,16 @@ struct TimeAdjustmentSheet: View {
             .pocketActionGroup()
             .padding(16)
         }
-        .frame(width: 450, height: 450)
+        .frame(width: 450, height: 460)
         .onChange(of: mode) { _, _ in problem = nil }
         .onChange(of: project) { _, _ in problem = nil }
         .onChange(of: date) { _, _ in problem = nil }
-        .onChange(of: hours) { _, _ in problem = nil }
-        .onChange(of: minutes) { _, _ in problem = nil }
+        .onChange(of: hoursText) { _, _ in problem = nil }
+        .onChange(of: minutesText) { _, _ in problem = nil }
     }
 
     @ViewBuilder private func presetButton(_ totalMinutes: Int) -> some View {
-        let active = hours * 60 + minutes == totalMinutes
+        let active = magnitude == TimeInterval(totalMinutes * 60)
         let label = Clock.brief(TimeInterval(totalMinutes * 60), language: store.language)
         if active {
             Button(label) { setDuration(totalMinutes) }
@@ -159,32 +184,44 @@ struct TimeAdjustmentSheet: View {
         }
     }
 
-    private func durationField(value: Binding<Int>, range: ClosedRange<Int>, unit: String, label: String) -> some View {
-        let clamped = Binding<Int>(
-            get: { value.wrappedValue },
-            set: { value.wrappedValue = min(max($0, range.lowerBound), range.upperBound) }
-        )
-        return HStack(spacing: 4) {
-            TextField(label, value: clamped, format: .number)
+    private func durationField(text: Binding<String>, step: Int, unit: String, label: String) -> some View {
+        HStack(spacing: 4) {
+            TextField(label, text: text)
                 .labelsHidden()
                 .textFieldStyle(.roundedBorder)
                 .multilineTextAlignment(.trailing)
                 .monospacedDigit()
-                .frame(width: 44)
+                .frame(width: 48)
                 .accessibilityLabel(label)
             Text(unit)
                 .foregroundStyle(.secondary)
-            Stepper(label, value: clamped, in: range)
-                .labelsHidden()
+            Stepper(label) {
+                stepDuration(by: step)
+            } onDecrement: {
+                stepDuration(by: -step)
+            }
+            .labelsHidden()
         }
     }
 
+    private func stepDuration(by deltaMinutes: Int) {
+        let currentMinutes: Int
+        switch parsedDuration {
+        case .valid(let seconds): currentMinutes = Int(seconds / 60)
+        case .zero: currentMinutes = 0
+        case .invalid, .exceedsLimit: currentMinutes = 0
+        }
+        let next = min(max(0, currentMinutes + deltaMinutes), 24 * 60)
+        setDuration(next)
+    }
+
     private func setDuration(_ totalMinutes: Int) {
-        hours = totalMinutes / 60
-        minutes = totalMinutes % 60
+        hoursText = String(totalMinutes / 60)
+        minutesText = String(totalMinutes % 60)
     }
 
     private func apply() {
+        guard let signedSeconds else { return }
         do {
             try store.addAdjustment(project: project, date: date, seconds: signedSeconds, note: note)
             onDone()

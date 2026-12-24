@@ -471,4 +471,35 @@ final class TimeAdjustmentTests: XCTestCase {
         XCTAssertNil(store.ledger.timeAdjustments)
         XCTAssertEqual(try db.load(), store.ledger)
     }
+
+    func testDurationParserCarriesMinutesAndRejectsMalformedInput() {
+        XCTAssertEqual(TimeAdjustment.parseDuration(hoursText: "0", minutesText: "90"), .valid(5400))
+        XCTAssertEqual(TimeAdjustment.parseDuration(hoursText: "1", minutesText: "90"), .valid(9000))
+        XCTAssertEqual(TimeAdjustment.parseDuration(hoursText: " ", minutesText: "30"), .valid(1800))
+        XCTAssertEqual(TimeAdjustment.parseDuration(hoursText: "2", minutesText: ""), .valid(7200))
+        XCTAssertEqual(TimeAdjustment.parseDuration(hoursText: "24", minutesText: "0"), .valid(86_400))
+        XCTAssertEqual(TimeAdjustment.parseDuration(hoursText: "", minutesText: ""), .zero)
+        XCTAssertEqual(TimeAdjustment.parseDuration(hoursText: "0", minutesText: "0"), .zero)
+        XCTAssertEqual(TimeAdjustment.parseDuration(hoursText: "1.5", minutesText: "0"), .invalid)
+        XCTAssertEqual(TimeAdjustment.parseDuration(hoursText: "abc", minutesText: "30"), .invalid)
+        XCTAssertEqual(TimeAdjustment.parseDuration(hoursText: "-1", minutesText: "30"), .invalid)
+        XCTAssertEqual(TimeAdjustment.parseDuration(hoursText: "24", minutesText: "1"), .exceedsLimit)
+        XCTAssertEqual(TimeAdjustment.parseDuration(hoursText: "25", minutesText: "0"), .exceedsLimit)
+    }
+
+    func testDailyAdditionCapRespectsRealLocalDayLengthIncludingDST() throws {
+        var ledger = Ledger()
+        let a = try ledger.saveProject("Alpha")
+        let b = try ledger.saveProject("Beta")
+
+        // 2025-03-09 in America/New_York is a 23-hour spring-forward day.
+        let dstDay = date(3, 9, 12)
+        let now = date(3, 9, 20)
+        try ledger.addAdjustment(TimeAdjustment(project: a, date: dstDay, seconds: 22 * 3600), now: now, calendar: calendar)
+        try ledger.addAdjustment(TimeAdjustment(project: a, date: dstDay, seconds: 3600), now: now, calendar: calendar)
+        // Adding 1 more minute to Alpha exceeds 23h on that DST day -> rejected.
+        XCTAssertThrowsError(try ledger.addAdjustment(TimeAdjustment(project: a, date: dstDay, seconds: 60), now: now, calendar: calendar))
+        // Beta has its own independent 23h budget on that same day -> allowed.
+        XCTAssertNoThrow(try ledger.addAdjustment(TimeAdjustment(project: b, date: dstDay, seconds: 10 * 3600), now: now, calendar: calendar))
+    }
 }
