@@ -112,6 +112,7 @@ enum L10n {
     static var exclusiveHint: String { AppLanguage.current.choose("Selecting another project saves the current session and starts the next.", "다른 프로젝트를 누르면 지금 몰입을 저장하고 새 프로젝트를 시작해요.") }
     static var parallelBusy: String { AppLanguage.current.choose("Finish the other timers before turning this off.", "타이머가 하나만 남아야 동시 실행을 끌 수 있어요.") }
     static func runningCount(_ n: Int) -> String { AppLanguage.current.choose("\(n) running", "\(n)개 진행 중") }
+    static func timerCount(_ n: Int) -> String { AppLanguage.current.choose(n == 1 ? "1 timer" : "\(n) timers", "\(n)개 타이머") }
     static var projectHours: String { AppLanguage.current.choose("Project hours", "프로젝트 합계") }
     static var overlapHint: String { AppLanguage.current.choose("Overlapping time is counted once. Project shares use the sum of all project timers.", "몰입 시간에서 겹친 구간은 한 번만 세고, 프로젝트 비중은 각 프로젝트 시간의 합으로 계산해요.") }
     static var timers: String { AppLanguage.current.choose("Timers", "타이머") }
@@ -281,6 +282,10 @@ extension L10n {
     static var nextFocus: String { AppLanguage.current.choose("Start next focus", "다음 몰입 시작") }
     static var skipBreak: String { AppLanguage.current.choose("Skip & focus", "바로 몰입 시작") }
     static var endCycle: String { AppLanguage.current.choose("End cycle", "사이클 종료") }
+    static var extendFiveMinutes: String { AppLanguage.current.choose("+5m", "+5분") }
+    static var extendFiveMinutesHelp: String { AppLanguage.current.choose("Extend this Pomodoro round by 5 minutes", "현재 뽀모도르 라운드를 5분 연장합니다") }
+    static var absorbBreakContinue: String { AppLanguage.current.choose("Include Time & Continue", "지나간 시간 포함해 계속") }
+    static var absorbBreakHelp: String { AppLanguage.current.choose("Count elapsed break time as focus and continue this round", "휴식으로 지나간 시간도 몰입에 합산하고 계속 진행합니다") }
     static var remaining: String { AppLanguage.current.choose("Time left ", "남은 시간 ") }
     static var elapsed: String { AppLanguage.current.choose("Elapsed", "경과") }
     static var longEvery: String { AppLanguage.current.choose("Long break after", "긴 휴식 간격") }

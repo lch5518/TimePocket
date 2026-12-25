@@ -93,7 +93,7 @@ final class FocusStore: ObservableObject {
     var countdown: String? {
         if let rest = ledger.plan.rest { return Clock.countdown(rest.end.timeIntervalSince(now)) }
         guard ledger.plan.enabled, ledger.current != nil else { return nil }
-        return Clock.countdown(ledger.plan.duration - elapsed)
+        return Clock.countdown(ledger.plan.effectiveDuration - elapsed)
     }
     var elapsed: TimeInterval { ledger.current?.seconds(at: time) ?? 0 }
     var today: Totals { Totals(ledger.sessions, now: time, range: Period.day.range(now), adjustments: ledger.adjustments) }
@@ -366,14 +366,14 @@ final class FocusStore: ObservableObject {
         }
     }
 
-    func switchTo(_ id: UUID?) throws {
+    func switchTo(_ id: UUID?, at date: Date = Date()) throws {
         guard recovery == nil else { throw Problem(L10n.savePrevious) }
         pinned = nil
-        let stamp = Date()
         var next = ledger
         applyStagedNotes(to: &next)
-        try next.switchTo(id, at: stamp)
-        try commit(next)
+        let undo = try next.switchTo(id, at: date)
+        try commit(next, at: date)
+        pending = undo
     }
 
     func select(_ id: UUID?, newName: String? = nil, start: Bool = true) throws {
@@ -432,9 +432,33 @@ final class FocusStore: ObservableObject {
         savedUntil = now.addingTimeInterval(10)
     }
 
-    func undo() throws {
+    func undo(at date: Date = Date()) throws {
+        guard recovery == nil else { throw Problem(L10n.needsReview) }
         guard let pending else { return }
-        try change { try $0.undo(pending, at: Date()) }
+        var next = ledger
+        try next.undo(pending, at: date)
+        try commit(next, at: date)
+    }
+
+    func extendPomodoro(for project: UUID?, by seconds: TimeInterval = 300) throws {
+        guard recovery == nil else { throw Problem(L10n.needsReview) }
+        var next = ledger
+        next.extendPomodoroFocus(for: project, by: seconds)
+        try commit(next, at: now, uptime: uptime)
+    }
+
+    func absorbBreakIntoFocus(
+        for project: UUID?,
+        adding extensionSeconds: TimeInterval = 300,
+        at date: Date? = nil
+    ) throws {
+        guard recovery == nil else { throw Problem(L10n.needsReview) }
+        let stamp = date ?? now
+        let nextUptime = date.map { uptime + max(0, $0.timeIntervalSince(now)) } ?? uptime
+        var next = ledger
+        applyStagedNotes(to: &next)
+        guard try next.absorbBreakIntoFocus(for: project, adding: extensionSeconds, at: stamp) else { return }
+        try commit(next, at: stamp, uptime: nextUptime)
     }
 
     func requireReview() {

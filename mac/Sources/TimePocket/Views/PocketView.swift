@@ -38,12 +38,15 @@ struct PocketView: View {
                 FocusControls(store: store)
                 if let undo = store.pending {
                     let left = max(1,Int(ceil(10 - store.now.timeIntervalSince(undo.date))))
+                    let source = undo.finishedCount > 1
+                        ? L10n.timerCount(undo.finishedCount)
+                        : store.ledger.name(undo.before.project)
                     Button {
                         store.perform { try store.undo() }
                     } label: {
                         HStack {
                             Image(systemName:"arrow.uturn.backward")
-                            Text(store.ledger.name(undo.before.project) + " → " + store.ledger.name(store.ledger.current?.project))
+                            Text(source + " → " + store.ledger.name(store.ledger.current?.project))
                                 .lineLimit(1).truncationMode(.middle)
                             Spacer()
                             Text(L10n.undo(left)).monospacedDigit().fixedSize()
@@ -164,10 +167,12 @@ struct PocketView: View {
             ScrollView {
                 VStack(spacing:0) {
                 ForEach(Array(items.enumerated()),id:\.element.id) { index,p in
-                    ProjectRow(p:p, tint:store.ledger.tintColor(for: p.id), timer:store.ledger.timer(for: p.id), now:store.now, seconds:totals.byProject[p.id] ?? 0,
-                               selected:keyboard && selected == p.id) {
-                        chooseProject(p.id)
-                    }
+                    let timer = store.ledger.timer(for: p.id)
+                    let canSwitch = store.parallel && timer == nil && store.ledger.timers.contains(where: { $0.project != p.id })
+                    ProjectRow(p:p, tint:store.ledger.tintColor(for: p.id), timer:timer, now:store.now, seconds:totals.byProject[p.id] ?? 0,
+                               selected:keyboard && selected == p.id, canSwitch: canSwitch,
+                               choose: { chooseProject(p.id) },
+                               switchTo: { store.perform { try store.switchTo(p.id) } })
                     .id(p.id)
                     .opacity(dragging == p.id ? 0.55 : 1)
                     .overlay {
@@ -256,7 +261,9 @@ private struct ProjectRow: View {
     let now: Date
     let seconds: TimeInterval
     let selected: Bool
+    let canSwitch: Bool
     let choose: () -> Void
+    let switchTo: () -> Void
     @State private var over = false
     var body: some View {
         let live = timer != nil
@@ -272,6 +279,22 @@ private struct ProjectRow: View {
             Text(p.name).fontWeight(live ? .semibold : .regular).lineLimit(1)
             if live { Text(state).font(.caption).foregroundStyle(.secondary).fixedSize() }
             Spacer(minLength:0)
+            if over && canSwitch {
+                Button {
+                    switchTo()
+                } label: {
+                    Image(systemName: "arrow.triangle.2.circlepath")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 22, height: 22)
+                        .background(Color.primary.opacity(0.08), in: Circle())
+                        .contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .help(L10n.switchToProjectMenu)
+                .accessibilityLabel(L10n.switchToProjectMenu)
+                .accessibilityIdentifier("project.switch.\(p.id.uuidString)")
+            }
             Text(Clock.brief(seconds,language:locale.language.languageCode?.identifier == "ko" ? .korean : .english)).foregroundStyle(.secondary).monospacedDigit().fixedSize()
         }.padding(.horizontal,8).frame(height:38)
         .background(live ? tint.opacity(0.14) : Color.primary.opacity(over ? 0.08 : 0),
@@ -281,6 +304,9 @@ private struct ProjectRow: View {
         .help(p.name)
         .accessibilityElement(children:.combine).accessibilityAddTraits(.isButton)
         .accessibilityAction { choose() }
+        .accessibilityAction(named: L10n.switchToProjectMenu) {
+            if canSwitch { switchTo() }
+        }
     }
 }
 

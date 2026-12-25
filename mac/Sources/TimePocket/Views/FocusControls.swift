@@ -22,11 +22,24 @@ struct FocusControls: View {
                 .font(plan.enabled ? .callout : .body)
                 .foregroundStyle(.secondary).monospacedDigit().lineLimit(1).minimumScaleFactor(0.85)
                 if plan.enabled {
-                    ProgressView(value: min(store.elapsed / plan.duration, 1))
-                        .progressViewStyle(.linear).controlSize(.small)
-                        .tint(session.running ? store.ledger.tintColor(for: session.project) : Color.secondary)
-                        .accessibilityLabel(L10n.focus)
-                        .padding(.top, 4)
+                    HStack(spacing: 8) {
+                        ProgressView(value: min(store.elapsed / plan.effectiveDuration, 1))
+                            .progressViewStyle(.linear).controlSize(.small)
+                            .tint(session.running ? store.ledger.tintColor(for: session.project) : Color.secondary)
+                            .accessibilityLabel(L10n.focus)
+                        Button {
+                            store.perform { try store.extendPomodoro(for: session.project) }
+                        } label: {
+                            Text(L10n.extendFiveMinutes)
+                                .font(.caption.weight(.medium))
+                                .monospacedDigit()
+                        }
+                        .controlSize(.small)
+                        .panelAction()
+                        .help(L10n.extendFiveMinutesHelp)
+                        .accessibilityIdentifier("pomodoro.extend5m")
+                    }
+                    .padding(.top, 4)
                 }
                 ActiveSessionNoteField(store: store, session: session)
                     .padding(.top, 6)
@@ -120,6 +133,18 @@ struct FocusControls: View {
                 Text(store.ready ? L10n.nextFocus : L10n.skipBreak).frame(maxWidth: .infinity)
             }.panelAction(prominent: true)
         }
+        Button {
+            store.perform { try store.absorbBreakIntoFocus(for: rest.project) }
+        } label: {
+            Label(L10n.absorbBreakContinue, systemImage: "clock.arrow.circlepath")
+                .font(.callout.weight(.medium))
+                .frame(maxWidth: .infinity)
+        }
+        .controlSize(.regular)
+        .panelAction()
+        .padding(.top, 4)
+        .help(L10n.absorbBreakHelp)
+        .accessibilityIdentifier("pomodoro.absorbBreak")
     }
 
     private func actions<Content: View>(@ViewBuilder content: () -> Content) -> some View {

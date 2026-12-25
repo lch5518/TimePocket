@@ -17,16 +17,20 @@ struct PomodoroAlertCopy: Equatable {
     let title: String
     let body: String
     let actionTitle: String
+    let secondaryActionTitle: String
     let projectToken: String
 }
 
 @MainActor
 final class PomodoroNotifier: NSObject, UNUserNotificationCenterDelegate {
-    nonisolated private static let categoryID = "TIMEPOCKET_POMODORO"
+    nonisolated private static let focusCompletedCategoryID = "TIMEPOCKET_POMODORO_FOCUS"
+    nonisolated private static let breakCompletedCategoryID = "TIMEPOCKET_POMODORO_BREAK"
     nonisolated private static let startFocusActionID = "START_FOCUS"
+    nonisolated private static let absorbBreakActionID = "ABSORB_BREAK"
     nonisolated private static let unassignedToken = "__unassigned__"
 
     var onStartFocus: (UUID?) -> Void = { _ in }
+    var onAbsorbBreak: (UUID?) -> Void = { _ in }
     private var configured = false
 
     private var canUseSystemNotifications: Bool {
@@ -50,7 +54,14 @@ final class PomodoroNotifier: NSObject, UNUserNotificationCenterDelegate {
                 "\(minutes)분 \(restKind)이 시작됐어요."
             )
             let action = language.choose("Skip & Focus", "바로 몰입 시작")
-            return PomodoroAlertCopy(title: title, body: body, actionTitle: action, projectToken: token)
+            let secondary = language.choose("+5 min", "5분 연장")
+            return PomodoroAlertCopy(
+                title: title,
+                body: body,
+                actionTitle: action,
+                secondaryActionTitle: secondary,
+                projectToken: token
+            )
 
         case .breakCompleted:
             let title = language.choose("Break complete · \(projectName)", "휴식 끝 · \(projectName)")
@@ -59,7 +70,14 @@ final class PomodoroNotifier: NSObject, UNUserNotificationCenterDelegate {
                 "준비되면 다음 몰입 라운드를 시작하세요."
             )
             let action = language.choose("Start Next Focus", "다음 몰입 시작")
-            return PomodoroAlertCopy(title: title, body: body, actionTitle: action, projectToken: token)
+            let secondary = language.choose("Count Break as Focus & Continue", "휴식 시간도 몰입에 합산")
+            return PomodoroAlertCopy(
+                title: title,
+                body: body,
+                actionTitle: action,
+                secondaryActionTitle: secondary,
+                projectToken: token
+            )
         }
     }
 
@@ -70,20 +88,25 @@ final class PomodoroNotifier: NSObject, UNUserNotificationCenterDelegate {
     func prepareAndRequestAuthorization(language: AppLanguage = .current) {
         guard canUseSystemNotifications else { return }
         let center = UNUserNotificationCenter.current()
-        installCategory(on: center, language: language)
+        installCategories(on: center, language: language)
         center.requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
 
     func deliver(_ events: [PomodoroEvent], ledger: Ledger, language: AppLanguage) {
         guard canUseSystemNotifications, !events.isEmpty else { return }
         let center = UNUserNotificationCenter.current()
-        installCategory(on: center, language: language)
+        installCategories(on: center, language: language)
         for event in events {
             let copy = Self.alertCopy(for: event, projectName: ledger.name(event.project), language: language)
             let content = UNMutableNotificationContent()
             content.title = copy.title
             content.body = copy.body
-            content.categoryIdentifier = Self.categoryID
+            switch event {
+            case .focusCompleted:
+                content.categoryIdentifier = Self.focusCompletedCategoryID
+            case .breakCompleted:
+                content.categoryIdentifier = Self.breakCompletedCategoryID
+            }
             content.userInfo = ["project": copy.projectToken]
             let request = UNNotificationRequest(
                 identifier: "timepocket.pomodoro.\(copy.projectToken)",
@@ -94,17 +117,42 @@ final class PomodoroNotifier: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    private func installCategory(on center: UNUserNotificationCenter, language: AppLanguage) {
+    private func installCategories(on center: UNUserNotificationCenter, language: AppLanguage) {
         center.delegate = self
-        let actionTitle = language.choose("Start Focus", "몰입 시작")
-        let action = UNNotificationAction(identifier: Self.startFocusActionID, title: actionTitle, options: [])
-        let category = UNNotificationCategory(
-            identifier: Self.categoryID,
-            actions: [action],
+        let skipFocus = UNNotificationAction(
+            identifier: Self.startFocusActionID,
+            title: language.choose("Skip & Focus", "바로 몰입 시작"),
+            options: []
+        )
+        let extendFive = UNNotificationAction(
+            identifier: Self.absorbBreakActionID,
+            title: language.choose("+5 min", "5분 연장"),
+            options: []
+        )
+        let focusCategory = UNNotificationCategory(
+            identifier: Self.focusCompletedCategoryID,
+            actions: [extendFive, skipFocus],
             intentIdentifiers: [],
             options: []
         )
-        center.setNotificationCategories([category])
+
+        let nextFocus = UNNotificationAction(
+            identifier: Self.startFocusActionID,
+            title: language.choose("Start Next Focus", "다음 몰입 시작"),
+            options: []
+        )
+        let countBreak = UNNotificationAction(
+            identifier: Self.absorbBreakActionID,
+            title: language.choose("Count Break as Focus & Continue", "휴식 시간도 몰입에 합산"),
+            options: []
+        )
+        let breakCategory = UNNotificationCategory(
+            identifier: Self.breakCompletedCategoryID,
+            actions: [nextFocus, countBreak],
+            intentIdentifiers: [],
+            options: []
+        )
+        center.setNotificationCategories([focusCategory, breakCategory])
         configured = true
     }
 
@@ -127,6 +175,8 @@ final class PomodoroNotifier: NSObject, UNUserNotificationCenterDelegate {
             guard let self else { return }
             if actionID == Self.startFocusActionID, let token {
                 self.onStartFocus(Self.decodeProjectToken(token))
+            } else if actionID == Self.absorbBreakActionID, let token {
+                self.onAbsorbBreak(Self.decodeProjectToken(token))
             }
         }
         completionHandler()

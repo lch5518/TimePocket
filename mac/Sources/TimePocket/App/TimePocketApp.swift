@@ -123,6 +123,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         pomodoroNotifier.onStartFocus = { [weak self] projectID in
             self?.store.perform { try self?.store.select(projectID) }
         }
+        pomodoroNotifier.onAbsorbBreak = { [weak self] projectID in
+            guard let self else { return }
+            self.store.perform {
+                if self.store.ledger.timer(for: projectID)?.rest != nil {
+                    try self.store.absorbBreakIntoFocus(for: projectID, at: Date())
+                } else if self.store.ledger.timer(for: projectID)?.session != nil {
+                    try self.store.extendPomodoro(for: projectID, by: 300)
+                }
+            }
+        }
         store.requestNotifications = { [weak self] in
             guard let self, !self.isDemo else { return }
             self.pomodoroNotifier.prepareAndRequestAuthorization(language: self.store.language)
