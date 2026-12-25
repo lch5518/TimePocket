@@ -20,6 +20,10 @@ final class SettingsNavigation: ObservableObject {
         tab = 1
         editingProjectID = id
     }
+
+    func showShortcuts() {
+        tab = 2
+    }
 }
 
 struct PreferencesView: View {

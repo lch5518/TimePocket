@@ -41,6 +41,12 @@ final class FocusStore: ObservableObject {
             refresh()
         }
     }
+    @Published var firstSessionTipDismissed: Bool {
+        didSet {
+            guard oldValue != firstSessionTipDismissed else { return }
+            FirstSessionOnboarding.saveDismissed(firstSessionTipDismissed, to: menuBarDefaults)
+        }
+    }
     @Published var language = AppLanguage.current {
         didSet {
             guard oldValue != language else { return }
@@ -58,6 +64,7 @@ final class FocusStore: ObservableObject {
     var reveal: () -> Void = {}
     var records: (UUID?) -> Void = { _ in }
     var settings: (UUID?) -> Void = { _ in }
+    var openShortcuts: () -> Void = {}
     var adjust: (UUID?) -> Void = { _ in }
     var updateKeys: ([String: Shortcut]) throws -> Void = { _ in }
     var idleSeconds: () -> TimeInterval = { 0 }
@@ -67,6 +74,7 @@ final class FocusStore: ObservableObject {
         self.menuBarDefaults = menuBarDefaults
         menuBarTimeMode = MenuBarTimeMode.read(from: menuBarDefaults)
         idleThreshold = IdleThreshold.read(from: menuBarDefaults)
+        firstSessionTipDismissed = FirstSessionOnboarding.isDismissed(in: menuBarDefaults)
         var state = try db.load()
         let previous = state
         state.upgradePomodoroDefaults()
@@ -98,6 +106,20 @@ final class FocusStore: ObservableObject {
     }
     var menuBarShowsTime: Bool {
         !iconOnly && recovery == nil && (menuBarTimeMode == .todayTotal || ledger.current?.running == true || ledger.plan.rest != nil)
+    }
+
+    func shouldShowFirstSessionTip(loginEnabled: Bool) -> Bool {
+        FirstSessionOnboarding.shouldShow(
+            dismissed: firstSessionTipDismissed,
+            recoveryActive: recovery != nil,
+            hasCompletedSession: !ledger.history.isEmpty,
+            loginEnabled: loginEnabled,
+            hasPanelShortcut: ledger.shortcuts["panel"] != nil
+        )
+    }
+
+    func dismissFirstSessionTip() {
+        firstSessionTipDismissed = true
     }
 
     func needsTick(at date: Date = Date()) -> Bool {
