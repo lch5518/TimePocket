@@ -171,6 +171,102 @@ extension Ledger {
         }
     }
 
+    /// Excludes an idle interval (`since ..< resumingAt`) from all currently running timers
+    /// and records that interval as a completed session on `targetProject`.
+    mutating func moveIdleTime(
+        since idleStart: Date,
+        resumingAt: Date,
+        to targetProject: UUID?,
+        at now: Date,
+        keepRunning: Bool
+    ) throws {
+        guard targetProject == nil || projects.contains(where: { $0.id == targetProject }) else {
+            throw Problem(L10n.missingProject)
+        }
+        var candidate = self
+        let cut = min(idleStart, now)
+        let end = min(now, max(cut, resumingAt))
+        try candidate.trimIdleFromRunning(since: idleStart, resumingAt: resumingAt, at: now, keepRunning: keepRunning)
+        if end > cut {
+            try candidate.addCompletedSession(project: targetProject, start: cut, end: end, note: "", now: now)
+        } else {
+            try candidate.validate(now: now)
+        }
+        self = candidate
+    }
+
+    /// Shifts the start of a currently running timer earlier by `secondsEarlier`.
+    mutating func shiftRunningStart(for project: UUID?, by secondsEarlier: TimeInterval, at now: Date) throws {
+        guard secondsEarlier.isFinite, secondsEarlier > 0 else {
+            throw Problem(L10n.checkTimes)
+        }
+        guard let session = timer(for: project)?.session, session.running,
+              let currentStart = session.spans.last?.start else {
+            throw Problem(L10n.timerNotRunning)
+        }
+        try shiftRunningStart(for: project, to: currentStart.addingTimeInterval(-secondsEarlier), at: now)
+    }
+
+    /// Shifts the start of a currently running timer earlier to `newStart`.
+    mutating func shiftRunningStart(for project: UUID?, to newStart: Date, at now: Date) throws {
+        var candidate = self
+        var values = candidate.timers
+        guard let timerIndex = values.firstIndex(where: { $0.project == project }),
+              var session = values[timerIndex].session, session.running,
+              let lastIndex = session.spans.indices.last else {
+            throw Problem(L10n.timerNotRunning)
+        }
+        let currentStart = session.spans[lastIndex].start
+        guard newStart < currentStart, newStart >= Date(timeIntervalSince1970: 0) else {
+            throw Problem(L10n.checkTimes)
+        }
+        if lastIndex > 0, let priorEnd = session.spans[lastIndex - 1].end, newStart < priorEnd {
+            throw Problem(L10n.overlap(candidate.name(project), candidate.name(project), newStart))
+        }
+        let stamp = max(now, candidate.lastSeen ?? now)
+        let shiftedRange = DateInterval(start: newStart, end: max(currentStart, stamp))
+        if candidate.version == 1, candidate.parallelEnabled != false,
+           candidate.sessions.contains(where: { other in
+               other.id != session.id && other.project != project &&
+               other.seconds(at: stamp, in: shiftedRange) > 0
+           }) {
+            candidate.version = 2
+        }
+        session.spans[lastIndex].start = newStart
+        values[timerIndex].session = session
+        candidate.install(values, at: stamp)
+        try candidate.validate(now: stamp)
+        self = candidate
+    }
+
+    var hasSleepPausedTimers: Bool {
+        timers.contains { $0.session?.pause == .sleep }
+    }
+
+    /// Resumes every timer currently paused due to system sleep.
+    mutating func resumeSleepPaused(at date: Date) throws {
+        let projects = timers.filter { $0.session?.pause == .sleep }.map(\.project)
+        guard !projects.isEmpty else { return }
+        var candidate = self
+        for project in projects {
+            try candidate.startAlongside(project, at: date)
+        }
+        try candidate.validate(now: date)
+        self = candidate
+    }
+
+    /// Finishes every timer currently paused due to system sleep.
+    mutating func finishSleepPaused(at date: Date) throws {
+        let projects = timers.filter { $0.session?.pause == .sleep }.map(\.project)
+        guard !projects.isEmpty else { return }
+        var candidate = self
+        for project in projects {
+            try candidate.finishTimer(project, at: date)
+        }
+        try candidate.validate(now: date)
+        self = candidate
+    }
+
     /// Updates the note on an active (running or paused) session.
     mutating func setActiveNote(_ note: String, for project: UUID?) {
         let clean = note.trimmingCharacters(in: .whitespacesAndNewlines)

@@ -182,6 +182,14 @@ enum L10n {
     static var keepIdleTime: String { AppLanguage.current.choose("Keep Time", "시간 유지") }
     static var discardAndContinue: String { AppLanguage.current.choose("Exclude & Continue", "제외 후 계속") }
     static var discardAndPause: String { AppLanguage.current.choose("Exclude & Pause", "제외 후 멈춤") }
+    static var moveIdleToProject: String { AppLanguage.current.choose("Move to Project…", "다른 프로젝트로 기록…") }
+    static var sleepPausedBanner: String { AppLanguage.current.choose("Paused when your Mac slept", "Mac 잠자기로 일시정지됐어요") }
+    static var startedEarlier: String { AppLanguage.current.choose("Started earlier…", "시작 시각 앞당기기") }
+    static func minutesEarlier(_ minutes: Int) -> String { AppLanguage.current.choose("-\(minutes)m", "-\(minutes)분") }
+    static var timerNotRunning: String { AppLanguage.current.choose("Start or resume the timer first.", "타이머가 실행 중일 때만 시작 시각을 바꿀 수 있어요.") }
+    static var discard: String { AppLanguage.current.choose("Discard", "버리기") }
+    static var addSession: String { AppLanguage.current.choose("Add Session", "세션 추가") }
+    static var addSessionMenu: String { AppLanguage.current.choose("Add Session…", "세션 직접 추가…") }
     static var undoSwitch: String { AppLanguage.current.choose("Undo a project switch", "프로젝트 전환 취소") }
     static var withinTen: String { AppLanguage.current.choose("Within 10 seconds", "전환 후 10초 이내") }
     static var quitHint: String { AppLanguage.current.choose("Quitting pauses all running timers.", "진행 중인 몰입은 멈춘 상태로 보관합니다.") }

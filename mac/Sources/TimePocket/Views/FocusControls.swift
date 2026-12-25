@@ -86,6 +86,9 @@ struct FocusControls: View {
             Text(session.pause?.label ?? (plan.enabled ? L10n.focus : L10n.running))
                 .foregroundStyle(.secondary).fixedSize()
             if plan.enabled { Text(plan.roundLabel).monospacedDigit().fixedSize() }
+            if session.running {
+                ShiftStartMenu(store: store, project: session.project)
+            }
         }
     }
 
@@ -124,6 +127,41 @@ struct FocusControls: View {
             .font(.body.weight(.medium)).lineLimit(1).minimumScaleFactor(0.85)
             .controlSize(.large).buttonBorderShape(.capsule)
             .pocketActionGroup().padding(.top, 10)
+    }
+}
+
+struct ShiftStartMenu: View {
+    @ObservedObject var store: FocusStore
+    let project: UUID?
+    var compact: Bool = false
+
+    private static let presets = [5, 10, 15, 30]
+
+    var body: some View {
+        Menu {
+            Section(L10n.startedEarlier) {
+                ForEach(Self.presets, id: \.self) { minutes in
+                    Button(L10n.minutesEarlier(minutes)) {
+                        store.perform {
+                            try store.shiftRunningStart(for: project, by: TimeInterval(minutes * 60))
+                        }
+                    }
+                }
+            }
+        } label: {
+            Label(L10n.startedEarlier, systemImage: "clock.arrow.circlepath")
+                .labelStyle(.iconOnly)
+                .font(compact ? .body : .callout)
+                .foregroundStyle(.secondary)
+                .frame(width: compact ? 30 : 24, height: compact ? 32 : 24)
+                .contentShape(Rectangle())
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(L10n.startedEarlier)
+        .accessibilityLabel(L10n.startedEarlier)
+        .accessibilityIdentifier("session.shiftStart")
     }
 }
 

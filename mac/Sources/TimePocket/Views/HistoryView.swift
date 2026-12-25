@@ -17,6 +17,7 @@ struct HistoryView: View {
     @ObservedObject var state: HistoryViewState
     @State private var edit: Session?
     @State private var delete: Session?
+    @State private var addingSession = false
     @State private var adjusting = false
     @State private var deleteAdjustment: TimeAdjustment?
     @State private var copiedSummary = false
@@ -95,6 +96,11 @@ struct HistoryView: View {
         }
         .sheet(item:$edit) { session in
             SessionEditor(store:store,original:session,save:{ edit = nil })
+        }
+        .sheet(isPresented: $addingSession) {
+            AddSessionSheet(store: store, initialProject: selectedProject, initialDate: initialAdjustmentDate) {
+                addingSession = false
+            }
         }
         .sheet(isPresented: $adjusting) {
             TimeAdjustmentSheet(store: store, initialProject: selectedProject, initialDate: initialAdjustmentDate) {
@@ -210,6 +216,10 @@ struct HistoryView: View {
                     }.labelStyle(.iconOnly).pocketNavigation()
                     Button(L10n.today) { state.date = nil }.pocketAction().disabled(state.date == nil)
                 }
+                Button { addingSession = true } label: {
+                    Label(L10n.addSession, systemImage: "plus.circle")
+                }.pocketAction().disabled(store.recovery != nil)
+                    .help(L10n.addSessionMenu).accessibilityIdentifier("history.addSession")
                 Button { adjusting = true } label: {
                     Label(L10n.adjustTime, systemImage: "clock.badge.plus")
                 }.pocketAction().disabled(store.recovery != nil)

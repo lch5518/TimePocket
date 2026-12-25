@@ -76,8 +76,16 @@ final class FocusStore: ObservableObject {
         if state.current?.running == true { recovery = state.lastSeen }
     }
 
+    static let shortSessionThreshold: TimeInterval = 10
+
     var time: Date { min(recovery ?? now, ledger.nextDeadline ?? .distantFuture) }
     var parallel: Bool { ledger.parallelEnabled ?? true }
+    var hasSleepPausedTimers: Bool { recovery == nil && ledger.hasSleepPausedTimers }
+    var justSavedIsShort: Bool {
+        guard let id = justSaved,
+              let session = ledger.history.first(where: { $0.id == id }) else { return false }
+        return session.seconds(at: now) < Self.shortSessionThreshold
+    }
     var recoveringStart: Date? {
         ledger.activeSessions.filter(\.running).compactMap { $0.spans.last?.start }.max()
     }
@@ -244,10 +252,78 @@ final class FocusStore: ObservableObject {
         guard let notice = idleNotice else { return }
         let stamp = now
         var next = ledger
+        applyStagedNotes(to: &next)
         try next.trimIdleFromRunning(since: notice.since, resumingAt: notice.returnedAt, at: stamp, keepRunning: keepRunning)
         try commit(next, at: stamp, uptime: uptime)
         awaySince = nil
         idleNotice = nil
+    }
+
+    func moveIdleTime(to targetProject: UUID?, keepRunning: Bool = true) throws {
+        guard recovery == nil else { throw Problem(L10n.needsReview) }
+        guard let notice = idleNotice else { return }
+        let stamp = now
+        var next = ledger
+        applyStagedNotes(to: &next)
+        try next.moveIdleTime(
+            since: notice.since,
+            resumingAt: notice.returnedAt,
+            to: targetProject,
+            at: stamp,
+            keepRunning: keepRunning
+        )
+        try commit(next, at: stamp, uptime: uptime)
+        awaySince = nil
+        idleNotice = nil
+    }
+
+    func shiftRunningStart(for project: UUID?, by secondsEarlier: TimeInterval, at date: Date = Date()) throws {
+        guard recovery == nil else { throw Problem(L10n.needsReview) }
+        var next = ledger
+        applyStagedNotes(to: &next)
+        try next.shiftRunningStart(for: project, by: secondsEarlier, at: date)
+        try commit(next, at: date)
+    }
+
+    @discardableResult
+    func addCompletedSession(project: UUID?, start: Date, end: Date, note: String, at now: Date = Date()) throws -> Session {
+        guard recovery == nil else { throw Problem(L10n.needsReview) }
+        var next = ledger
+        let created = try next.addCompletedSession(project: project, start: start, end: end, note: note, now: now)
+        try commit(next, at: now)
+        return created
+    }
+
+    func resumeSleepPaused(at date: Date = Date()) throws {
+        guard recovery == nil else { throw Problem(L10n.needsReview) }
+        guard ledger.hasSleepPausedTimers else { return }
+        var next = ledger
+        applyStagedNotes(to: &next)
+        try next.resumeSleepPaused(at: date)
+        try commit(next, at: date)
+        pinned = nil
+    }
+
+    func finishSleepPaused(at date: Date = Date()) throws {
+        guard recovery == nil else { throw Problem(L10n.needsReview) }
+        let sleepSessionIDs = ledger.timers.compactMap { $0.session?.pause == .sleep ? $0.session?.id : nil }
+        guard !sleepSessionIDs.isEmpty else { return }
+        var next = ledger
+        applyStagedNotes(to: &next)
+        try next.finishSleepPaused(at: date)
+        try commit(next, at: date)
+        if case .project(let id)? = pinned, ledger.timer(for: id) == nil { pinned = nil }
+        if sleepSessionIDs.count == 1, let id = sleepSessionIDs.first,
+           ledger.history.contains(where: { $0.id == id }) {
+            justSaved = id
+            savedUntil = now.addingTimeInterval(10)
+        }
+    }
+
+    func discardJustSaved() throws {
+        guard let id = justSaved else { return }
+        try deleteSession(id)
+        justSaved = nil
     }
 
     func change(_ work: (inout Ledger) throws -> Void) throws {
@@ -343,12 +419,13 @@ final class FocusStore: ObservableObject {
         try finish(timer.project)
     }
 
-    func finish(_ project: UUID?) throws {
+    func finish(_ project: UUID?, at date: Date = Date()) throws {
         guard let timer = ledger.timer(for: project) else { return }
-        try change {
-            applyStagedNotes(to: &$0)
-            try $0.finishTimer(project, at: Date())
-        }
+        guard recovery == nil else { throw Problem(L10n.needsReview) }
+        var next = ledger
+        applyStagedNotes(to: &next)
+        try next.finishTimer(project, at: date)
+        try commit(next, at: date)
         if pinned == .project(project) { pinned = nil }
         guard let id = timer.session?.id, ledger.timer(for: project) == nil else { return }
         justSaved = id
