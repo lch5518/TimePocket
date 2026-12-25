@@ -48,6 +48,8 @@ For installer test builds and signed GitHub releases, see the [Mac release guide
 3. Click any project row to start it. Click another to run it alongside the first. Clicking a running project selects its timer. Clicking a paused project resumes it.
 4. Drag projects to reorder them, or use the arrows in **Settings → Projects**. Archiving a project preserves its history.
 
+After you finish your first session, the popover shows a one-time setup tip to enable **Open at login** and set a **panel shortcut** in **Settings → Shortcuts** so Time Pocket stays within reach after restarting your Mac. Dismiss it at any time, or configure both options to hide it permanently.
+
 On first launch, Time Pocket matches Korean on Korean-language Macs and defaults to English otherwise. Use **Settings → General → Language** to switch between English and Korean at any time. All app windows update immediately and the choice persists. Names, notes, records and running sessions stay intact. System dialogs may follow the macOS language.
 
 ## Read the menu bar

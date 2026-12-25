@@ -1,3 +1,4 @@
+import ServiceManagement
 import SwiftUI
 
 struct PocketView: View {
@@ -9,9 +10,14 @@ struct PocketView: View {
     @GestureState private var dragging: UUID?
     @State private var destination: Int?
     @State private var problem: String?
+    @State private var loginStatus = SMAppService.mainApp.status
+    @Environment(\.controlActiveState) private var activity
     @FocusState private var field: Bool
     @FocusState private var keyboard: Bool
     private var items: [Project] { store.ledger.visible }
+    private var showingFirstSessionTip: Bool {
+        store.shouldShowFirstSessionTip(loginEnabled: FirstSessionOnboarding.isLoginConfigured(loginStatus))
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -105,12 +111,29 @@ struct PocketView: View {
                     Button(L10n.adjustTimeMenu, systemImage: "clock.badge.plus") { store.adjust(nil) }
                         .disabled(store.recovery != nil)
                 }
+                if showingFirstSessionTip {
+                    FirstSessionTipCard(store: store, loginStatus: $loginStatus)
+                }
             }
         }
         .padding(.horizontal,16).padding(.top,12).padding(.bottom,7)
         .frame(width:348)
-        .onAppear { if !adding { keyboard = true } }
+        .onAppear {
+            syncLoginStatus()
+            if !adding { keyboard = true }
+        }
+        .onChange(of: activity) { _, _ in syncLoginStatus() }
         .onExitCommand { if adding { cancel() } else { store.hide() } }
+    }
+
+    private func syncLoginStatus() {
+        loginStatus = SMAppService.mainApp.status
+        if !store.firstSessionTipDismissed,
+           !store.ledger.history.isEmpty,
+           FirstSessionOnboarding.isLoginConfigured(loginStatus),
+           store.ledger.shortcuts["panel"] != nil {
+            store.dismissFirstSessionTip()
+        }
     }
 
     private var header: some View {
@@ -162,7 +185,7 @@ struct PocketView: View {
 
     private var projectList: some View {
         let totals = store.today
-        let limit = (store.ledger.timerInUse ? 5 : 7) - (adding ? 2 : 0) - (store.pending == nil ? 0 : 1)
+        let limit = max(2, (store.ledger.timerInUse ? 5 : 7) - (adding ? 2 : 0) - (store.pending == nil ? 0 : 1) - (showingFirstSessionTip ? 2 : 0))
         return ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing:0) {

@@ -157,6 +157,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         store.hide = { [weak self] in self?.closePanel() }
         store.reveal = { [weak self] in self?.showPanel() }
         store.settings = { [weak self] id in self?.settings(project:id) }
+        store.openShortcuts = { [weak self] in self?.openShortcuts() }
         store.records = { [weak self] id in self?.records(edit:id) }
         store.adjust = { [weak self] id in self?.presentAdjustment(project: id) }
         store.updateKeys = { [weak self] value in try self?.keys.apply(value) }
@@ -383,6 +384,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         NSApp.mainMenu = bar
     }
     @objc private func openSettings() { settings(project:nil) }
+    private func openShortcuts() {
+        settingsNav.showShortcuts()
+        settings(project: nil)
+    }
     @objc private func checkForUpdates() {
         settingsNav.showGeneral()
         settings(project: nil)

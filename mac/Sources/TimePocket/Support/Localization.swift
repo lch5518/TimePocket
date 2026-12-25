@@ -428,3 +428,22 @@ extension L10n {
         )
     }
 }
+
+// First-session onboarding
+extension L10n {
+    static var firstSessionTipTitle: String {
+        AppLanguage.current.choose("Keep Time Pocket within reach", "다음에도 바로 시작해 보세요")
+    }
+    static var firstSessionTipBody: String {
+        AppLanguage.current.choose(
+            "Stay ready after restarting your Mac or open the panel from any app.",
+            "Mac을 재시동해도 바로 실행되고, 어느 앱에서나 단축키로 열 수 있어요."
+        )
+    }
+    static var enableOpenAtLogin: String {
+        AppLanguage.current.choose("Enable Open at Login", "로그인 시 자동 실행 켜기")
+    }
+    static var setPanelShortcut: String {
+        AppLanguage.current.choose("Set Panel Shortcut…", "패널 단축키 지정…")
+    }
+}
