@@ -58,6 +58,25 @@ struct SwitchUndo {
     let before: Session
     let afterID: UUID
     let date: Date
+    let finishedCount: Int
+    let finishedSessionIDs: [UUID]
+    let previousLedger: Ledger?
+
+    init(
+        before: Session,
+        afterID: UUID,
+        date: Date,
+        finishedCount: Int = 1,
+        finishedSessionIDs: [UUID]? = nil,
+        previousLedger: Ledger? = nil
+    ) {
+        self.before = before
+        self.afterID = afterID
+        self.date = date
+        self.finishedCount = finishedCount
+        self.finishedSessionIDs = finishedSessionIDs ?? [before.id]
+        self.previousLedger = previousLedger
+    }
 }
 
 struct Shortcut: Codable, Equatable, Hashable {
@@ -184,8 +203,29 @@ struct Ledger: Codable, Equatable {
     }
 
     mutating func undo(_ item: SwitchUndo, at date: Date) throws {
+        guard (0..<10).contains(date.timeIntervalSince(item.date)) else {
+            throw Problem(L10n.undoExpired)
+        }
+        if let previous = item.previousLedger {
+            guard current?.id == item.afterID,
+                  current?.running == true,
+                  timers.count == 1,
+                  history.count >= item.finishedSessionIDs.count,
+                  Array(history.suffix(item.finishedSessionIDs.count).map(\.id)) == item.finishedSessionIDs else {
+                throw Problem(L10n.undoExpired)
+            }
+            history = previous.history
+            current = previous.current
+            additional = previous.additional
+            pomodoro = previous.pomodoro
+            version = max(version, previous.version)
+            lastSeen = previous.current?.running == true ? date : nil
+            try completeIfDue(at: date)
+            try validate()
+            return
+        }
         guard current?.id == item.afterID, current?.running == true,
-              history.last?.id == item.before.id, (0..<10).contains(date.timeIntervalSince(item.date)) else {
+              history.last?.id == item.before.id else {
             throw Problem(L10n.undoExpired)
         }
         history.removeLast()
@@ -212,6 +252,9 @@ struct Ledger: Codable, Equatable {
         history.append(s)
         current = nil
         lastSeen = nil
+        if pomodoro?.extraSeconds != nil {
+            pomodoro?.extraSeconds = nil
+        }
     }
 
     mutating func addAdjustment(_ adjustment: TimeAdjustment, now: Date = Date(), calendar: Calendar = .current) throws {
@@ -355,6 +398,9 @@ struct Ledger: Codable, Equatable {
                   (0..<plan.rounds).contains(timer.completed),
                   plan.enabled || (timer.completed == 0 && timer.rest == nil),
                   timer.rest.map({ $0.isLong == (timer.completed == 0) }) ?? true else { throw invalid }
+            if let extra = timer.extraSeconds {
+                guard extra.isFinite, extra > 0, plan.enabled, timer.session != nil else { throw invalid }
+            }
         }
         var check = Ledger()
         for p in projects {

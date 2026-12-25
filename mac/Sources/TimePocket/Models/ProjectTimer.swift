@@ -6,13 +6,18 @@ struct ProjectTimer: Codable, Equatable, Identifiable {
     var session: Session?
     var rest: Pomodoro.Rest?
     var completed: Int = 0
+    var extraSeconds: TimeInterval?
     var project: UUID? { session?.project ?? rest?.project }
     var id: UUID? { project }
     var running: Bool { session?.running == true }
 
+    func targetDuration(plan: Pomodoro) -> TimeInterval {
+        plan.duration + max(0, extraSeconds ?? 0)
+    }
+
     func deadline(plan: Pomodoro) -> Date? {
         guard plan.enabled, let session, session.running, let start = session.spans.last?.start else { return nil }
-        return start.addingTimeInterval(max(0, plan.duration - session.seconds(at: start)))
+        return start.addingTimeInterval(max(0, targetDuration(plan: plan) - session.seconds(at: start)))
     }
 
     func elapsed(at date: Date, plan: Pomodoro) -> TimeInterval {
@@ -22,7 +27,7 @@ struct ProjectTimer: Codable, Equatable, Identifiable {
     func clock(at date: Date, plan: Pomodoro) -> String {
         if let rest { return date >= rest.end ? L10n.ready : Clock.countdown(rest.end.timeIntervalSince(date)) }
         let seconds = elapsed(at: date, plan: plan)
-        return plan.enabled ? Clock.countdown(plan.duration - seconds) : Clock.full(seconds)
+        return plan.enabled ? Clock.countdown(targetDuration(plan: plan) - seconds) : Clock.full(seconds)
     }
 }
 
@@ -31,7 +36,7 @@ extension Ledger {
     // have no additional timers and need no rewrite when opened.
     var timers: [ProjectTimer] {
         guard current != nil || plan.rest != nil else { return [] }
-        return [ProjectTimer(session: current, rest: plan.rest, completed: plan.completed)] + (additional ?? [])
+        return [ProjectTimer(session: current, rest: plan.rest, completed: plan.completed, extraSeconds: plan.extraSeconds)] + (additional ?? [])
     }
     var activeSessions: [Session] { timers.compactMap(\.session) }
     var runningCount: Int { timers.filter(\.running).count }
@@ -47,6 +52,9 @@ extension Ledger {
         if plan.enabled {
             plan.rest = ordered.first?.rest
             plan.completed = ordered.first?.completed ?? 0
+            plan.extraSeconds = ordered.first?.session != nil ? ordered.first?.extraSeconds : nil
+        } else if pomodoro != nil {
+            plan.extraSeconds = nil
         }
         lastSeen = current?.running == true ? stamp : nil
         additional = ordered.count > 1 ? Array(ordered.dropFirst()) : nil
@@ -72,6 +80,7 @@ extension Ledger {
             }
         } else {
             timer.rest = nil
+            timer.extraSeconds = nil
             timer.session = Session(project: project, spans: [Span(start: date)])
         }
         values.insert(timer, at: 0)
@@ -185,17 +194,103 @@ extension Ledger {
     }
 
     /// Finishes every other active project timer and focuses solely on `project`.
-    mutating func switchTo(_ project: UUID?, at date: Date) throws {
+    @discardableResult
+    mutating func switchTo(_ project: UUID?, at date: Date) throws -> SwitchUndo? {
         guard project == nil || visible.contains(where: { $0.id == project }) else {
             throw Problem(L10n.unavailable)
         }
-        for other in timers where other.project != project {
+        if parallelEnabled == false && additional == nil {
+            return try select(project, at: date)
+        }
+        let previous = self
+        let otherTimers = timers.filter { $0.project != project }
+        let previousHistoryCount = history.count
+        for other in otherTimers {
             try finishTimer(other.project, at: date)
         }
-        if parallelEnabled == false {
-            _ = try select(project, at: date)
-        } else {
-            try startAlongside(project, at: date)
+        // If an other timer hit its Pomodoro deadline during finishTimer and entered rest, finish that break too.
+        for remaining in timers where remaining.project != project {
+            try finishTimer(remaining.project, at: date)
         }
+        try startAlongside(project, at: date)
+        guard !otherTimers.isEmpty,
+              let afterID = current?.id,
+              current?.project == project,
+              current?.running == true else {
+            return nil
+        }
+        let representative = otherTimers.compactMap(\.session).first
+            ?? Session(project: otherTimers[0].project, spans: [])
+        let addedHistoryIDs = history.dropFirst(previousHistoryCount).map(\.id)
+        return SwitchUndo(
+            before: representative,
+            afterID: afterID,
+            date: date,
+            finishedCount: otherTimers.count,
+            finishedSessionIDs: addedHistoryIDs,
+            previousLedger: previous
+        )
+    }
+
+    /// Extends an active Pomodoro focus round by `seconds` (default +5 min).
+    mutating func extendPomodoroFocus(for project: UUID?, by seconds: TimeInterval = 300) {
+        guard plan.enabled, seconds.isFinite, seconds > 0 else { return }
+        var values = timers
+        guard let index = values.firstIndex(where: { $0.project == project && $0.session != nil }) else { return }
+        values[index].extraSeconds = (values[index].extraSeconds ?? 0) + seconds
+        if index == 0 {
+            plan.extraSeconds = values[0].extraSeconds
+        } else if var extra = additional, index - 1 < extra.count {
+            extra[index - 1].extraSeconds = values[index].extraSeconds
+            additional = extra
+        }
+    }
+
+    /// Reopens the just-completed Pomodoro session for a resting project so elapsed post-bell work time
+    /// is counted continuously as focus, and extends the round by `extensionSeconds` from `date`.
+    @discardableResult
+    mutating func absorbBreakIntoFocus(
+        for project: UUID?,
+        adding extensionSeconds: TimeInterval = 300,
+        at date: Date
+    ) throws -> Bool {
+        guard plan.enabled, extensionSeconds.isFinite, extensionSeconds > 0 else { return false }
+        var values = timers
+        guard let index = values.firstIndex(where: { $0.project == project && $0.rest != nil }),
+              let rest = values[index].rest else { return false }
+        let breakDuration = TimeInterval((rest.isLong ? plan.longMinutes : plan.shortMinutes) * 60)
+        let restStart = rest.end.addingTimeInterval(-breakDuration)
+        guard date >= restStart else { throw Problem(L10n.clockChanged) }
+
+        var timer = values.remove(at: index)
+        let reopened: Session
+        if let hIndex = history.lastIndex(where: { session in
+            guard session.project == project, let end = session.spans.last?.end else { return false }
+            return abs(end.timeIntervalSince(restStart)) < 0.001
+        }) {
+            var session = history.remove(at: hIndex)
+            session.spans[session.spans.count - 1].end = nil
+            session.pause = nil
+            reopened = session
+        } else {
+            reopened = Session(project: project, spans: [Span(start: restStart)])
+        }
+
+        let elapsedNow = reopened.seconds(at: date)
+        let neededExtra: TimeInterval?
+        if elapsedNow + extensionSeconds > plan.duration {
+            neededExtra = max(0, elapsedNow - plan.duration) + extensionSeconds
+        } else {
+            neededExtra = nil
+        }
+
+        timer.session = reopened
+        timer.rest = nil
+        timer.completed = (timer.completed - 1 + plan.rounds) % plan.rounds
+        timer.extraSeconds = neededExtra
+        values.insert(timer, at: 0)
+        install(values, at: date)
+        try validate()
+        return true
     }
 }

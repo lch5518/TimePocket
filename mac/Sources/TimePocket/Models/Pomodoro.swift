@@ -15,15 +15,18 @@ struct Pomodoro: Codable, Equatable {
     var sound = true
     var completed = 0
     var rest: Rest?
-    // Optional so v1.1.2 SQLite records and JSON backups still decode.
+    // Optional so v1.1.2–v1.5 SQLite records and JSON backups still decode.
     var defaultsRevision: Int? = 2
+    var extraSeconds: TimeInterval?
 
     var duration: TimeInterval { TimeInterval(focusMinutes) * 60 }
+    var effectiveDuration: TimeInterval { duration + max(0, extraSeconds ?? 0) }
     var roundLabel: String { "\(completed + 1)/\(rounds)" }
 
     mutating func reset() {
         completed = 0
         rest = nil
+        extraSeconds = nil
     }
 
     mutating func beginRest(after date: Date, project: UUID?) {
@@ -32,6 +35,7 @@ struct Pomodoro: Codable, Equatable {
         if long { completed = 0 }
         let minutes = long ? longMinutes : shortMinutes
         rest = Rest(project: project, end: date.addingTimeInterval(TimeInterval(minutes * 60)), isLong: long)
+        extraSeconds = nil
     }
 
     func validate(in ledger: Ledger) throws {
@@ -39,6 +43,11 @@ struct Pomodoro: Codable, Equatable {
               (1...90).contains(longMinutes), (2...8).contains(rounds),
               (0..<rounds).contains(completed),
               completed == 0 || (enabled && ledger.timerInUse) else { throw Problem(L10n.invalidFile) }
+        if let extraSeconds {
+            guard extraSeconds.isFinite, extraSeconds > 0, enabled, ledger.current != nil else {
+                throw Problem(L10n.invalidFile)
+            }
+        }
         if let rest {
             guard enabled, ledger.current == nil, rest.isLong == (completed == 0),
                   rest.project == nil || ledger.visible.contains(where: { $0.id == rest.project }) else {

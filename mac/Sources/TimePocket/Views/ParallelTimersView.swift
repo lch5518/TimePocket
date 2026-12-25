@@ -63,6 +63,19 @@ struct ParallelTimersView: View {
                         .foregroundStyle(timer.running ? Color.primary : Color.secondary)
                 }
                 Spacer(minLength: 0)
+                if plan.enabled && timer.session != nil {
+                    Button {
+                        store.perform { try store.extendPomodoro(for: timer.project) }
+                    } label: {
+                        Text(L10n.extendFiveMinutes)
+                            .font(.caption.weight(.medium))
+                            .monospacedDigit()
+                    }
+                    .controlSize(.small)
+                    .panelAction()
+                    .accessibilityLabel(name + " · " + L10n.extendFiveMinutesHelp)
+                    .help(L10n.extendFiveMinutesHelp)
+                }
                 HStack(spacing: 0) {
                     Button { store.perform { try store.toggle(timer.project) } } label: {
                         Label(toggleTitle, systemImage: timer.running ? "pause.fill" : "play.fill")
@@ -77,10 +90,34 @@ struct ParallelTimersView: View {
             }
             if let session = timer.session {
                 ActiveSessionNoteField(store: store, session: session, compact: true)
+            } else if plan.enabled && timer.rest != nil {
+                Button {
+                    store.perform { try store.absorbBreakIntoFocus(for: timer.project) }
+                } label: {
+                    Label(L10n.absorbBreakContinue, systemImage: "clock.arrow.circlepath")
+                        .font(.caption.weight(.medium))
+                        .frame(maxWidth: .infinity)
+                }
+                .controlSize(.small)
+                .panelAction()
+                .accessibilityLabel(name + " · " + L10n.absorbBreakContinue)
+                .help(L10n.absorbBreakHelp)
             }
         }
         .padding(.horizontal, 8).padding(.vertical, 6)
         .frame(minHeight: 76)
         .background(Color.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 9))
+        .contextMenu {
+            if plan.enabled && timer.session != nil {
+                Button(L10n.extendFiveMinutesHelp, systemImage: "clock.badge.plus") {
+                    store.perform { try store.extendPomodoro(for: timer.project) }
+                }
+            }
+            if plan.enabled && timer.rest != nil {
+                Button(L10n.absorbBreakContinue, systemImage: "clock.arrow.circlepath") {
+                    store.perform { try store.absorbBreakIntoFocus(for: timer.project) }
+                }
+            }
+        }
     }
 }
