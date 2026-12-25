@@ -92,15 +92,18 @@ final class Database {
 }
 
 enum Backup {
-    static func export(_ ledger: Ledger) throws -> Data {
-        try ledger.validate(backup: true)
+    static func export(_ ledger: Ledger, now: Date = Date()) throws -> Data {
+        try ledger.validate(backup: true, now: now)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         return try encoder.encode(ledger)
     }
-    static func parse(_ data: Data) throws -> Ledger {
+    static func exportSnapshot(_ ledger: Ledger, now: Date = Date()) throws -> Data {
+        try export(ledger.completedSnapshot(), now: now)
+    }
+    static func parse(_ data: Data, now: Date = Date()) throws -> Ledger {
         let state = try JSONDecoder().decode(Ledger.self, from: data)
-        try state.validate(backup: true)
+        try state.validate(backup: true, now: now)
         return state
     }
 }

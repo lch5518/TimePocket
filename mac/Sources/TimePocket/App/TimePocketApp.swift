@@ -87,7 +87,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         let first = !FileManager.default.fileExists(atPath:path.path)
         do {
             let db = try Database(url:isDemo ? nil : path)
-            store = try FocusStore(db)
+            let backupDirectory = isDemo ? nil : directory.appendingPathComponent("Backups", isDirectory: true)
+            store = try FocusStore(db, autoBackupDirectory: backupDirectory)
             #if DEBUG
             if isDemo {
                 try store.change {

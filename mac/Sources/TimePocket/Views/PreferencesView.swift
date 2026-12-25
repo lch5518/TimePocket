@@ -29,6 +29,8 @@ struct PreferencesView: View {
     @State private var editing: Project?
     @State private var name = ""
     @State private var pickedColor: ProjectColor?
+    @State private var goalHoursText = ""
+    @State private var goalMinutesText = ""
     @State private var problem: String?
     @State private var imported: Ledger?
     @State private var backupDone = false
@@ -43,6 +45,9 @@ struct PreferencesView: View {
         _editing = State(initialValue: p)
         _name = State(initialValue: p?.name ?? "")
         _pickedColor = State(initialValue: p.flatMap { store.ledger.projectColor(for: $0.id) })
+        let goal = p?.weeklyGoalMinutes
+        _goalHoursText = State(initialValue: goal.map { $0 >= 60 ? String($0 / 60) : "" } ?? "")
+        _goalMinutesText = State(initialValue: goal.map { $0 % 60 > 0 ? String($0 % 60) : "" } ?? "")
     }
     @ViewBuilder private var sections: some View {
         #if compiler(>=6.2)
@@ -90,7 +95,7 @@ struct PreferencesView: View {
                 attempt {
                     guard !store.ledger.timerInUse else { throw Problem(L10n.finishFirst) }
                     try store.commit(data)
-                    editing = nil; name = ""; pickedColor = nil
+                    clearProjectForm()
                 }
             }
         } message: { data in
@@ -104,15 +109,34 @@ struct PreferencesView: View {
     private func applyRequestedProject(_ id: UUID?) {
         guard let id else { return }
         if let p = store.ledger.projects.first(where: { $0.id == id }) {
-            editing = p
-            name = p.name
-            pickedColor = store.ledger.projectColor(for: p.id)
+            beginEditing(p)
         }
         Task { @MainActor in
             if navigation.editingProjectID == id {
                 navigation.editingProjectID = nil
             }
         }
+    }
+
+    private func beginEditing(_ project: Project) {
+        editing = project
+        name = project.name
+        pickedColor = store.ledger.projectColor(for: project.id)
+        if let goal = project.weeklyGoalMinutes {
+            goalHoursText = goal >= 60 ? String(goal / 60) : ""
+            goalMinutesText = goal % 60 > 0 ? String(goal % 60) : ""
+        } else {
+            goalHoursText = ""
+            goalMinutesText = ""
+        }
+    }
+
+    private func clearProjectForm() {
+        editing = nil
+        name = ""
+        pickedColor = nil
+        goalHoursText = ""
+        goalMinutesText = ""
     }
 
     private var general: some View {
@@ -250,12 +274,53 @@ struct PreferencesView: View {
             Section(editing == nil ? L10n.newProject : L10n.editProject) {
                 HStack {
                     TextField(L10n.name,text:$name).textFieldStyle(.roundedBorder).onSubmit(saveName)
-                    if editing != nil { Button(L10n.cancel) { editing = nil; name = ""; pickedColor = nil } }
+                    if editing != nil { Button(L10n.cancel, action: clearProjectForm) }
                     Button(editing == nil ? L10n.add : L10n.save,action:saveName)
                         .pocketAction(prominent: true).disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }
                 LabeledContent(L10n.projectColor) {
                     ProjectColorPicker(selection: colorBinding, language: store.language)
+                }
+                LabeledContent(L10n.weeklyTarget) {
+                    HStack(spacing: 8) {
+                        HStack(spacing: 4) {
+                            TextField("0", text: $goalHoursText)
+                                .labelsHidden()
+                                .textFieldStyle(.roundedBorder)
+                                .multilineTextAlignment(.trailing)
+                                .monospacedDigit()
+                                .frame(width: 48)
+                                .onSubmit(saveName)
+                                .accessibilityLabel(L10n.hours)
+                            Text(store.language.choose("h", "시간"))
+                                .foregroundStyle(.secondary)
+                        }
+                        HStack(spacing: 4) {
+                            TextField("0", text: $goalMinutesText)
+                                .labelsHidden()
+                                .textFieldStyle(.roundedBorder)
+                                .multilineTextAlignment(.trailing)
+                                .monospacedDigit()
+                                .frame(width: 44)
+                                .onSubmit(saveName)
+                                .accessibilityLabel(L10n.minutes)
+                            Text(store.language.choose("m", "분"))
+                                .foregroundStyle(.secondary)
+                        }
+                        if !goalHoursText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                           !goalMinutesText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            Button {
+                                goalHoursText = ""
+                                goalMinutesText = ""
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(.secondary)
+                            .accessibilityLabel(L10n.clearWeeklyTarget)
+                            .help(L10n.clearWeeklyTarget)
+                        }
+                    }
                 }
                 if let editing { keyRow(editing.name,editing.id.uuidString) }
             }
@@ -268,10 +333,19 @@ struct PreferencesView: View {
                             .frame(width: 9, height: 9)
                             .accessibilityHidden(true)
                         Text(p.name).lineLimit(1).fontWeight(editing?.id == p.id ? .semibold : .regular).help(p.name)
+                        if let goal = p.weeklyGoalMinutes {
+                            Text(L10n.weeklyTargetBadge(goal, language: store.language))
+                                .font(.caption)
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Color.primary.opacity(0.06), in: Capsule())
+                        }
                         Spacer()
                         Button { move(p, -1) } label: { Image(systemName:"chevron.up") }.disabled(p.id == store.ledger.visible.first?.id).accessibilityLabel(L10n.up).help(L10n.up)
                         Button { move(p, 1) } label: { Image(systemName:"chevron.down") }.disabled(p.id == store.ledger.visible.last?.id).accessibilityLabel(L10n.down).help(L10n.down)
-                        Button(L10n.edit) { editing = p; name = p.name; pickedColor = store.ledger.projectColor(for: p.id) }
+                        Button(L10n.edit) { beginEditing(p) }
                         Button(L10n.archive) { archive(p) }.disabled(store.ledger.timer(for: p.id) != nil)
                     }.buttonStyle(.borderless)
                 }
@@ -299,14 +373,27 @@ struct PreferencesView: View {
             ? (pickedColor ?? ProjectColor.nextAuto(for: store.ledger.visible))
             : (pickedColor ?? editing.flatMap { store.ledger.projectColor(for: $0.id) })
         attempt {
-            try store.change { _ = try $0.saveProject(name, id: editing?.id, color: color) }
-            editing = nil; name = ""; pickedColor = nil
+            let weeklyGoal: Int?
+            switch Project.parseWeeklyGoal(hoursText: goalHoursText, minutesText: goalMinutesText) {
+            case .empty:
+                weeklyGoal = nil
+            case .valid(let minutes):
+                weeklyGoal = minutes
+            case .invalid:
+                throw Problem(L10n.invalidWeeklyGoalInput)
+            case .exceedsLimit:
+                throw Problem(L10n.invalidWeeklyGoal)
+            }
+            try store.change {
+                _ = try $0.saveProject(name, id: editing?.id, color: color, weeklyGoalMinutes: .some(weeklyGoal))
+            }
+            clearProjectForm()
         }
     }
     private func archive(_ p: Project) {
         attempt {
             try store.change { try $0.archive(p.id) }
-            if editing?.id == p.id { editing = nil; name = ""; pickedColor = nil }
+            if editing?.id == p.id { clearProjectForm() }
         }
     }
     private func move(_ p: Project, _ delta: Int) {
@@ -354,20 +441,45 @@ struct PreferencesView: View {
                 LabeledContent(L10n.manualAdjustments,value:store.language.choose(String(store.ledger.adjustments.count), "\(store.ledger.adjustments.count)건"))
                 Text(L10n.noSync).foregroundStyle(.secondary)
             }
+            if let backupDirectory = store.autoBackupDirectory {
+                Section {
+                    LabeledContent(L10n.autoBackupSaved) {
+                        Text(L10n.autoBackupStatusText(store.autoBackupStatus, language: store.language))
+                            .foregroundStyle(.secondary)
+                            .monospacedDigit()
+                    }
+                    Button(L10n.showInFinder) {
+                        openAutoBackupFolder(backupDirectory)
+                    }
+                } header: {
+                    Text(L10n.autoBackups)
+                } footer: {
+                    Text(L10n.autoBackupHint)
+                }
+            }
             Section {
                 Button(L10n.exportBackup,action:export)
                 Button(L10n.restoreBackup,action:restore)
+                    .disabled(store.ledger.timerInUse)
             } header: { Text(L10n.manualBackup) } footer: {
-                Text(store.ledger.timerInUse ? L10n.backupBusy : L10n.backupHint)
-            }.disabled(store.ledger.timerInUse)
-        }.formStyle(.grouped)
+                Text(store.ledger.timerInUse ? L10n.backupRunningHint : L10n.backupHint)
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear { store.refreshAutoBackupStatus() }
+    }
+    private func openAutoBackupFolder(_ directory: URL) {
+        attempt {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            NSWorkspace.shared.open(directory)
+        }
     }
     private func export() {
         let p = NSSavePanel()
         p.nameFieldStringValue = "TimePocket-Mac-\(Date.now.ISO8601Format().prefix(10)).json"
         p.allowedContentTypes = [.json]
         if p.runModal() == .OK, let url = p.url {
-            attempt { try Backup.export(store.ledger).write(to:url,options:.atomic); backupDone = true }
+            attempt { try Backup.exportSnapshot(store.ledger).write(to:url,options:.atomic); backupDone = true }
         }
     }
     private func restore() {

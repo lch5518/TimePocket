@@ -378,3 +378,53 @@ extension L10n {
     static var updateRestartBlocked: String { UpdateError.restartBlocked.message(in: .current) }
     static var tryAgain: String { AppLanguage.current.choose("Try Again", "다시 시도") }
 }
+
+// Weekly targets & automatic local backups
+extension L10n {
+    static var weeklyTarget: String { AppLanguage.current.choose("Weekly target", "주간 목표") }
+    static var clearWeeklyTarget: String { AppLanguage.current.choose("Clear weekly target", "주간 목표 지우기") }
+    static var invalidWeeklyGoal: String {
+        AppLanguage.current.choose("Enter a weekly target up to 168 hours.", "주간 목표는 최대 168시간까지 입력할 수 있어요.")
+    }
+    static var invalidWeeklyGoalInput: String {
+        AppLanguage.current.choose("Enter whole numbers for hours and minutes.", "시간과 분에는 0 이상의 정수만 입력해 주세요.")
+    }
+    static func weeklyTargetBadge(_ minutes: Int, language: AppLanguage = .current) -> String {
+        let duration = Clock.brief(TimeInterval(minutes * 60), language: language)
+        return language.choose("\(duration)/wk", "주 \(duration)")
+    }
+    static func weeklyTargetProgress(_ progress: WeeklyTargetProgress, language: AppLanguage = .current) -> String {
+        let tracked = Clock.brief(progress.trackedSeconds, language: language)
+        let target = Clock.brief(progress.goalSeconds, language: language)
+        return language.choose(
+            "\(tracked) of \(target) (\(progress.percent)%)",
+            "주간 목표 \(target) 중 \(tracked) (\(progress.percent)%)"
+        )
+    }
+
+    static var autoBackups: String { AppLanguage.current.choose("Automatic backups", "자동 로컬 백업") }
+    static var autoBackupSaved: String { AppLanguage.current.choose("Saved snapshots", "저장된 백업") }
+    static var showInFinder: String { AppLanguage.current.choose("Show in Finder", "폴더 열기") }
+    static var autoBackupHint: String {
+        AppLanguage.current.choose(
+            "Saves one daily snapshot locally and keeps the 7 most recent days.",
+            "하루에 한 번 로컬 백업을 자동 저장하며 최근 7일치를 보관해요."
+        )
+    }
+    static var backupRunningHint: String {
+        AppLanguage.current.choose(
+            "Export includes all completed records now; active timers will be included once finished. Finish all timers and breaks before restoring a backup.",
+            "지금까지 마친 기록을 바로 백업할 수 있어요. 진행 중인 타이머는 마친 뒤에 포함됩니다. 백업을 복원하려면 먼저 모든 타이머와 휴식을 마쳐 주세요."
+        )
+    }
+    static func autoBackupStatusText(_ status: AutoBackupStatus, language: AppLanguage = .current) -> String {
+        guard status.count > 0, let latest = status.latestDate else {
+            return language.choose("None yet", "아직 없음")
+        }
+        let stamp = latest.formatted(.dateTime.year().month().day().locale(language.locale))
+        return language.choose(
+            status.count == 1 ? "1 snapshot · \(stamp)" : "\(status.count) snapshots · \(stamp)",
+            "\(status.count)개 · 최근 \(stamp)"
+        )
+    }
+}
