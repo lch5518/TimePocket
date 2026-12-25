@@ -1,24 +1,31 @@
 name: Mac release
 on:
-  push:
-    tags: ['mac-v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing Mac release tag to build and publish (e.g. mac-v1.6.0)'
+        required: true
+        type: string
 
 permissions:
   contents: write
 
 concurrency:
-  group: mac-release-${{ github.ref }}
+  group: mac-release-${{ inputs.tag }}
   cancel-in-progress: false
 
 jobs:
   release:
-    if: github.repository == 'lch5518/TimePocket' && !github.event.deleted
+    if: github.repository == 'lch5518/TimePocket'
     runs-on: macos-26
     timeout-minutes: 50
+    env:
+      RELEASE_TAG: ${{ inputs.tag }}
     steps:
       - name: Check out the tagged source
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          ref: refs/tags/${{ inputs.tag }}
           fetch-depth: 0
           persist-credentials: false
 
@@ -29,9 +36,9 @@ jobs:
         run: |
           set -euo pipefail
           version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' mac/Resources/Info.plist)
-          [[ "$GITHUB_REF_NAME" =~ ^mac-v([0-9]+\.[0-9]+\.[0-9]+)(-preview\.[1-9][0-9]*)?$ ]]
+          [[ "$RELEASE_TAG" =~ ^mac-v([0-9]+\.[0-9]+\.[0-9]+)(-preview\.[1-9][0-9]*)?$ ]]
           [[ "${BASH_REMATCH[1]}" == "$version" ]]
-          if [[ "$GITHUB_REF_NAME" == *-preview.* ]]; then
+          if [[ "$RELEASE_TAG" == *-preview.* ]]; then
             [[ "$PRIVATE" == true ]]
             git merge-base --is-ancestor HEAD origin/dev
             echo 'kind=preview' >> "$GITHUB_OUTPUT"
@@ -49,7 +56,7 @@ jobs:
 
       - name: Package private preview
         if: steps.channel.outputs.kind == 'preview'
-        run: mac/script/package_dmg.sh "$GITHUB_REF_NAME"
+        run: mac/script/package_dmg.sh "$RELEASE_TAG"
 
       - name: Sign and notarize stable build
         if: steps.channel.outputs.kind == 'stable'
@@ -60,10 +67,10 @@ jobs:
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-        run: mac/script/sign_release_ci.sh "$GITHUB_REF_NAME"
+        run: mac/script/sign_release_ci.sh "$RELEASE_TAG"
 
       - name: Verify the mounted image
-        run: mac/script/verify_dmg.sh "$GITHUB_REF_NAME"
+        run: mac/script/verify_dmg.sh "$RELEASE_TAG"
 
       - name: Publish DMG and checksum
         env:
@@ -71,7 +78,7 @@ jobs:
           CHANNEL: ${{ steps.channel.outputs.kind }}
         run: |
           set -euo pipefail
-          version="${GITHUB_REF_NAME#mac-v}"
+          version="${RELEASE_TAG#mac-v}"
           dmg="mac/dist/TimePocket-$version-arm64.dmg"
           args=(--verify-tag --title "Time Pocket for Mac $version")
           notes="Apple Silicon · macOS 14 or later. Quit Time Pocket, open the DMG and drag Time Pocket into Applications. Back up your records before upgrading. The Mac app runs independently of the mobile app."
@@ -80,4 +87,4 @@ jobs:
             args+=(--prerelease --latest=false)
             notes="**Private test build.** Ad hoc signed and not notarized by Apple. macOS may block launch. If so, build from source using the Mac guide. $notes"
           fi
-          gh release create "$GITHUB_REF_NAME" "${args[@]}" --notes "$notes" "$dmg" "$dmg.sha256"
+          gh release create "$RELEASE_TAG" "${args[@]}" --notes "$notes" "$dmg" "$dmg.sha256"

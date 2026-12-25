@@ -39,7 +39,7 @@ The package command builds and verifies a locally signed app. It does not provid
 - To try sample projects without writing real records, close the regular instance to avoid shortcut conflicts. Run `./script/build_and_run.sh --package` for a debug build, then `open -n "dist/Time Pocket.app" --args --preview-session`.
 - The Finder icon and menu bar share the flame shape. Run `./script/generate_icon.sh` to regenerate the app icon from `script/icon.swift`.
 
-For installer test builds and signed GitHub releases, see the [Mac release guide](RELEASING.md). The release workflow rejects new preview tags while the repository is public. The separate installer check on `dev` creates a temporary test artifact without publishing a release.
+For local signed releases (`./script/release_local.sh`) and manual GitHub Actions fallback builds, see the [Mac release guide](RELEASING.md). Both GitHub Actions workflows run manually on demand (`workflow_dispatch`), and the release workflow rejects preview tags while the repository is public.
 
 ## Start your first session
 

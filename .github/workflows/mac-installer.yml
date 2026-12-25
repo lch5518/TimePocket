@@ -1,11 +1,6 @@
 name: Verify Mac installer
 on:
-  push:
-    branches: [dev]
-    paths:
-      - 'mac/script/**'
-      - 'mac/Resources/**'
-      - '.github/workflows/mac-installer.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
