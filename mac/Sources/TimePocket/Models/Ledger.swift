@@ -214,6 +214,33 @@ struct Ledger: Codable, Equatable {
         lastSeen = nil
     }
 
+    @discardableResult
+    mutating func addCompletedSession(project: UUID?, start: Date, end: Date, note: String, now: Date = Date()) throws -> Session {
+        guard project == nil || projects.contains(where: { $0.id == project }) else {
+            throw Problem(L10n.missingProject)
+        }
+        guard start >= Date(timeIntervalSince1970: 0) else {
+            throw Problem(L10n.checkTimes)
+        }
+        guard end > start, end <= now else {
+            throw Problem(L10n.invalidEnd)
+        }
+        let cleanNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        let session = Session(project: project, spans: [Span(start: start, end: end)], note: cleanNote)
+        var candidate = self
+        let interval = DateInterval(start: start, end: end)
+        if candidate.version == 1, candidate.parallelEnabled != false,
+           candidate.sessions.contains(where: { other in
+               other.project != project && other.seconds(at: now, in: interval) > 0
+           }) {
+            candidate.version = 2
+        }
+        candidate.history.append(session)
+        try candidate.validate(now: now)
+        self = candidate
+        return session
+    }
+
     mutating func addAdjustment(_ adjustment: TimeAdjustment, now: Date = Date(), calendar: Calendar = .current) throws {
         guard adjustment.project == nil || projects.contains(where: { $0.id == adjustment.project }) else {
             throw Problem(L10n.missingProject)

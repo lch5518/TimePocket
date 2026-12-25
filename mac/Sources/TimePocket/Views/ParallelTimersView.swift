@@ -64,6 +64,10 @@ struct ParallelTimersView: View {
                 }
                 Spacer(minLength: 0)
                 HStack(spacing: 0) {
+                    if timer.running {
+                        ShiftStartMenu(store: store, project: timer.project, compact: true)
+                        Divider().frame(height: 14)
+                    }
                     Button { store.perform { try store.toggle(timer.project) } } label: {
                         Label(toggleTitle, systemImage: timer.running ? "pause.fill" : "play.fill")
                             .frame(width: 34, height: 32).contentShape(Rectangle())

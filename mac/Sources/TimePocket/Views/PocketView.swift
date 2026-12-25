@@ -29,6 +29,9 @@ struct PocketView: View {
             if let recovery = store.recovery {
                 RecoveryView(store:store, end:recovery)
             } else {
+                if store.hasSleepPausedTimers {
+                    SleepPausedBannerView(store: store)
+                }
                 if let notice = store.idleNotice {
                     IdleNoticeView(store: store, notice: notice)
                 }
@@ -48,9 +51,15 @@ struct PocketView: View {
                     }.panelAction()
                     .padding(.bottom,8)
                 } else if let id = store.justSaved {
-                    HStack {
+                    HStack(spacing: 8) {
                         Label(L10n.saved,systemImage:"checkmark.circle").foregroundStyle(.secondary)
                         Spacer()
+                        if store.justSavedIsShort {
+                            Button(L10n.discard, role: .destructive) {
+                                store.perform { try store.discardJustSaved() }
+                            }
+                            .accessibilityIdentifier("session.discardJustSaved")
+                        }
                         Button(L10n.editRecord) { store.records(id) }
                     }.font(.callout).padding(.bottom,8)
                 }
@@ -275,6 +284,47 @@ private struct ProjectRow: View {
     }
 }
 
+private struct SleepPausedBannerView: View {
+    @ObservedObject var store: FocusStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Image(systemName: "moon.zzz.fill")
+                    .foregroundStyle(.indigo)
+                    .accessibilityHidden(true)
+                Text(L10n.sleepPausedBanner)
+                    .font(.callout.weight(.semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: 6) {
+                Spacer(minLength: 0)
+                Button(L10n.finish) {
+                    store.perform { try store.finishSleepPaused() }
+                }
+                .controlSize(.small)
+                .panelAction()
+                .accessibilityIdentifier("sleepBanner.finish")
+                Button(L10n.resume) {
+                    store.perform { try store.resumeSleepPaused() }
+                }
+                .controlSize(.small)
+                .panelAction(prominent: true)
+                .accessibilityIdentifier("sleepBanner.resume")
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(Color.indigo.opacity(0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(Color.indigo.opacity(0.24), lineWidth: 1)
+                .allowsHitTesting(false)
+        }
+        .padding(.bottom, 8)
+    }
+}
+
 private struct IdleNoticeView: View {
     @ObservedObject var store: FocusStore
     let notice: IdleNotice
@@ -311,6 +361,22 @@ private struct IdleNoticeView: View {
                 .controlSize(.small)
                 .panelAction(prominent: true)
             }
+            Menu {
+                ForEach(store.ledger.visible) { project in
+                    Button(project.name) {
+                        store.perform { try store.moveIdleTime(to: project.id, keepRunning: true) }
+                    }
+                }
+                if !store.ledger.visible.isEmpty { Divider() }
+                Button(L10n.unassigned) {
+                    store.perform { try store.moveIdleTime(to: nil, keepRunning: true) }
+                }
+            } label: {
+                Label(L10n.moveIdleToProject, systemImage: "arrow.right.circle")
+                    .frame(maxWidth: .infinity)
+            }
+            .controlSize(.small)
+            .accessibilityIdentifier("idle.moveToProject")
         }
         .padding(10)
         .background(Color.orange.opacity(0.10), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
