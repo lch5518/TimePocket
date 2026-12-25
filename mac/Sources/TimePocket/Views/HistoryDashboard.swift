@@ -18,6 +18,15 @@ struct HistoryDashboard: View {
         return language.choose("Focus time", "몰입 시간")
     }
 
+    private var weeklyTargetProgress: WeeklyTargetProgress? {
+        guard period == .week,
+              case .project(let id?) = scope,
+              let goalMinutes = ledger.projects.first(where: { $0.id == id })?.weeklyGoalMinutes else {
+            return nil
+        }
+        return WeeklyTargetProgress(trackedSeconds: data.totals.seconds, goalMinutes: goalMinutes)
+    }
+
     var body: some View {
         GeometryReader { proxy in
             let width = min(1360, proxy.size.width - 40)
@@ -36,7 +45,7 @@ struct HistoryDashboard: View {
                             recentSessions
                         }.frame(height: lower)
                     } else {
-                        overview.frame(height: 280)
+                        overview.frame(height: weeklyTargetProgress == nil ? 280 : 316)
                         charts.frame(height: 340)
                         distribution.frame(height: 282)
                         recentSessions.frame(height: 270)
@@ -55,28 +64,56 @@ struct HistoryDashboard: View {
                 Text(projectName).lineLimit(1).help(projectName)
                 Spacer(minLength: 0)
             }.font(.headline)
-            Spacer(minLength: 12)
+            Spacer(minLength: 8)
             Text(brief(data.totals.seconds))
                 .font(.system(size: 44, weight: .bold, design: .rounded)).monospacedDigit()
                 .lineLimit(1).minimumScaleFactor(0.54).help(Clock.full(data.totals.seconds))
             if data.hasPriorHistory, let baseline = data.isPartialPeriod ? data.previousPace : data.previous {
                 comparison(baseline, partial: data.isPartialPeriod).padding(.top, 6)
             }
-            Spacer(minLength: 18)
+            if let target = weeklyTargetProgress {
+                weeklyTargetRow(target).padding(.top, 10)
+            }
+            Spacer(minLength: 10)
             Divider()
             HStack(spacing: 6) {
                 metric(language.choose("Sessions", "몰입 횟수"),
                        language.choose("\(data.totals.count)", "\(data.totals.count)회"))
                 Divider().frame(height: 28)
                 metric(language.choose("Avg. session", "평균 몰입 시간"), brief(data.average))
-            }.padding(.vertical, 16)
+            }.padding(.vertical, 14)
             Divider()
             HStack {
                 Text(language.choose("All time", "전체 누적")).foregroundStyle(.secondary)
                 Spacer()
                 Text(brief(data.lifetime)).fontWeight(.semibold).monospacedDigit().help(Clock.full(data.lifetime))
-            }.lineLimit(1).minimumScaleFactor(0.8).padding(.top, 14)
+            }.lineLimit(1).minimumScaleFactor(0.8).padding(.top, 12)
         }.historyCard()
+    }
+
+    private func weeklyTargetRow(_ progress: WeeklyTargetProgress) -> some View {
+        VStack(spacing: 5) {
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color.primary.opacity(0.09))
+                    if progress.clampedRatio > 0 {
+                        Capsule()
+                            .fill(accentColor)
+                            .frame(width: max(4, geo.size.width * progress.clampedRatio))
+                    }
+                }
+            }
+            .frame(height: 5)
+            Text(L10n.weeklyTargetProgress(progress, language: language))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+        }
+        .padding(.horizontal, 4)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(L10n.weeklyTarget + ", " + L10n.weeklyTargetProgress(progress, language: language))
     }
 
     private func metric(_ label: String, _ value: String) -> some View {

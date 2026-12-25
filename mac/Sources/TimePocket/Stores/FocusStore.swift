@@ -5,7 +5,9 @@ import Combine
 final class FocusStore: ObservableObject {
     private let db: Database
     private let menuBarDefaults: UserDefaults
+    private let autoBackup: AutoBackupService?
     @Published private(set) var ledger: Ledger
+    @Published private(set) var autoBackupStatus: AutoBackupStatus
     @Published private(set) var now = Date()
     @Published private(set) var pending: SwitchUndo?
     @Published private(set) var recovery: Date?
@@ -62,9 +64,12 @@ final class FocusStore: ObservableObject {
     var updateKeys: ([String: Shortcut]) throws -> Void = { _ in }
     var idleSeconds: () -> TimeInterval = { 0 }
 
-    init(_ db: Database, menuBarDefaults: UserDefaults = .standard) throws {
+    var autoBackupDirectory: URL? { autoBackup?.directory }
+
+    init(_ db: Database, menuBarDefaults: UserDefaults = .standard, autoBackupDirectory: URL? = nil) throws {
         self.db = db
         self.menuBarDefaults = menuBarDefaults
+        self.autoBackup = autoBackupDirectory.map { AutoBackupService(directory: $0) }
         menuBarTimeMode = MenuBarTimeMode.read(from: menuBarDefaults)
         idleThreshold = IdleThreshold.read(from: menuBarDefaults)
         var state = try db.load()
@@ -73,7 +78,22 @@ final class FocusStore: ObservableObject {
         state.fixProjectColors()
         if state != previous { try db.save(state) }
         ledger = state
+        autoBackupStatus = .empty
         if state.current?.running == true { recovery = state.lastSeen }
+        if let autoBackup {
+            if Self.hasBackupWorthyData(state) {
+                _ = try? autoBackup.backupIfNeeded(state, at: now)
+            }
+            autoBackupStatus = autoBackup.status()
+        }
+    }
+
+    func refreshAutoBackupStatus() {
+        autoBackupStatus = autoBackup?.status() ?? .empty
+    }
+
+    private static func hasBackupWorthyData(_ ledger: Ledger) -> Bool {
+        !ledger.projects.isEmpty || !ledger.history.isEmpty || !ledger.adjustments.isEmpty || !ledger.shortcuts.isEmpty
     }
 
     var time: Date { min(recovery ?? now, ledger.nextDeadline ?? .distantFuture) }
@@ -122,8 +142,13 @@ final class FocusStore: ObservableObject {
         }
         let completedBreaks = ledger.timers.compactMap(\.rest).filter { now < $0.end && date >= $0.end }
         let breakEnded = !completedBreaks.isEmpty
+        let dayChanged = !Calendar.current.isDate(now, inSameDayAs: date)
         now = date
         uptime = next
+        if dayChanged, let autoBackup, Self.hasBackupWorthyData(ledger) {
+            _ = try? autoBackup.backupIfNeeded(ledger, at: date)
+            autoBackupStatus = autoBackup.status()
+        }
         if breakEnded {
             if ledger.plan.sound { (playBreakChime ?? playChime)() }
             onPomodoroEvents(completedBreaks.map { .breakCompleted(project: $0.project) })
@@ -180,6 +205,7 @@ final class FocusStore: ObservableObject {
             if keysChanged { try? updateKeys(ledger.shortcuts) }
             throw error
         }
+        let previousSnapshot = ledger.completedSnapshot()
         let previousBreaks = ledger.timers.compactMap(\.rest)
         let newBreaks = proposed.timers.compactMap(\.rest).filter { !previousBreaks.contains($0) }
         let beganBreak = !newBreaks.isEmpty
@@ -187,6 +213,10 @@ final class FocusStore: ObservableObject {
         let activeSessionIDs = Set(proposed.activeSessions.map(\.id))
         stagedNotes = stagedNotes.filter { activeSessionIDs.contains($0.key) }
         ledger = proposed
+        if let autoBackup, proposed.completedSnapshot() != previousSnapshot {
+            _ = try? autoBackup.backupIfNeeded(proposed, at: date)
+            autoBackupStatus = autoBackup.status()
+        }
         if invalidateUndo { pending = nil; justSaved = nil }
         now = date
         uptime = next

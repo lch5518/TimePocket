@@ -8,10 +8,63 @@ struct Problem: LocalizedError {
 }
 
 struct Project: Codable, Identifiable, Equatable {
+    static let maxWeeklyGoalMinutes = 7 * 24 * 60
+
+    enum WeeklyGoalParseResult: Equatable {
+        case empty
+        case valid(Int)
+        case invalid
+        case exceedsLimit
+    }
+
     var id = UUID()
     var name: String
     var archived = false
     var color: ProjectColor?
+    var weeklyGoalMinutes: Int? = nil
+
+    var weeklyGoalSeconds: TimeInterval? {
+        weeklyGoalMinutes.map { TimeInterval($0) * 60 }
+    }
+
+    static func parseWeeklyGoal(hoursText: String, minutesText: String) -> WeeklyGoalParseResult {
+        let trimmedHours = hoursText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedMinutes = minutesText.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmedHours.isEmpty && trimmedMinutes.isEmpty { return .empty }
+        let hours: Int
+        if trimmedHours.isEmpty {
+            hours = 0
+        } else if let parsed = Int(trimmedHours), parsed >= 0 {
+            hours = parsed
+        } else {
+            return .invalid
+        }
+        let minutes: Int
+        if trimmedMinutes.isEmpty {
+            minutes = 0
+        } else if let parsed = Int(trimmedMinutes), parsed >= 0 {
+            minutes = parsed
+        } else {
+            return .invalid
+        }
+        let (hourMinutes, mulOverflow) = hours.multipliedReportingOverflow(by: 60)
+        if mulOverflow { return .exceedsLimit }
+        let (total, addOverflow) = hourMinutes.addingReportingOverflow(minutes)
+        if addOverflow { return .exceedsLimit }
+        if total == 0 { return .empty }
+        if total > maxWeeklyGoalMinutes { return .exceedsLimit }
+        return .valid(total)
+    }
+}
+
+struct WeeklyTargetProgress: Equatable {
+    let trackedSeconds: TimeInterval
+    let goalMinutes: Int
+
+    var goalSeconds: TimeInterval { TimeInterval(goalMinutes) * 60 }
+    var ratio: Double { goalSeconds > 0 ? max(0, trackedSeconds / goalSeconds) : 0 }
+    var clampedRatio: Double { min(1, ratio) }
+    var percent: Int { Int((ratio * 100).rounded()) }
 }
 
 struct Span: Codable, Equatable, Identifiable {
@@ -105,8 +158,16 @@ struct Ledger: Codable, Equatable {
         return Totals(sessions, now: now, range: range, adjustments: adjustments + [extra], calendar: calendar).byProject[project] ?? 0
     }
 
+    static func normalizeWeeklyGoal(_ minutes: Int?) throws -> Int? {
+        guard let minutes, minutes != 0 else { return nil }
+        guard (1...Project.maxWeeklyGoalMinutes).contains(minutes) else {
+            throw Problem(L10n.invalidWeeklyGoal)
+        }
+        return minutes
+    }
+
     @discardableResult
-    mutating func saveProject(_ name: String, id: UUID? = nil, color: ProjectColor? = nil) throws -> UUID {
+    mutating func saveProject(_ name: String, id: UUID? = nil, color: ProjectColor? = nil, weeklyGoalMinutes: Int?? = nil) throws -> UUID {
         let clean = name.trimmingCharacters(in: .whitespacesAndNewlines).precomposedStringWithCanonicalMapping
         guard (1...80).contains(clean.count), clean != Self.legacyUnassignedName,
               clean.rangeOfCharacter(from: .controlCharacters) == nil else {
@@ -115,15 +176,27 @@ struct Ledger: Codable, Equatable {
         if let other = projects.first(where: { $0.id != id && $0.name.caseInsensitiveCompare(clean) == .orderedSame }) {
             throw Problem(other.archived ? L10n.alreadyArchived : L10n.duplicateName)
         }
+        let normalizedGoal: Int??
+        if let weeklyGoalMinutes {
+            normalizedGoal = .some(try Self.normalizeWeeklyGoal(weeklyGoalMinutes))
+        } else {
+            normalizedGoal = nil
+        }
         if let id {
             guard let i = projects.firstIndex(where: { $0.id == id }) else { throw Problem(L10n.missingProject) }
             projects[i].name = clean
             if let color { projects[i].color = color }
+            if let goal = normalizedGoal { projects[i].weeklyGoalMinutes = goal }
             return id
         }
-        let p = Project(name: clean, color: color ?? ProjectColor.nextAuto(for: visible))
+        let p = Project(name: clean, color: color ?? ProjectColor.nextAuto(for: visible), weeklyGoalMinutes: normalizedGoal ?? nil)
         projects.append(p)
         return p.id
+    }
+
+    mutating func setWeeklyGoal(_ minutes: Int?, for id: UUID) throws {
+        guard let i = projects.firstIndex(where: { $0.id == id }) else { throw Problem(L10n.missingProject) }
+        projects[i].weeklyGoalMinutes = try Self.normalizeWeeklyGoal(minutes)
     }
 
     mutating func setProjectColor(_ color: ProjectColor, for id: UUID) {
@@ -336,6 +409,24 @@ struct Ledger: Codable, Equatable {
         return copy.trimOrphanedSubtractions(for: [original.project, draft.project], on: days, at: now, calendar: calendar)
     }
 
+    /// Produces a quiescent copy containing all projects, completed history, adjustments,
+    /// shortcuts and settings, with active timers/breaks stripped so backups succeed anytime.
+    func completedSnapshot() -> Ledger {
+        var snapshot = self
+        snapshot.current = nil
+        snapshot.additional = nil
+        snapshot.lastSeen = nil
+        if var plan = snapshot.pomodoro {
+            plan.rest = nil
+            plan.completed = 0
+            snapshot.pomodoro = plan
+        }
+        if !(1...2).contains(snapshot.version) {
+            snapshot.version = 2
+        }
+        return snapshot
+    }
+
     func validate(backup: Bool = false, now: Date = Date()) throws {
         guard (1...2).contains(version), !backup || !timerInUse else { throw Problem(L10n.invalidBackup) }
         try pomodoro?.validate(in: self)
@@ -359,6 +450,9 @@ struct Ledger: Codable, Equatable {
         var check = Ledger()
         for p in projects {
             guard p.name == p.name.trimmingCharacters(in: .whitespacesAndNewlines) else { throw invalid }
+            if let goal = p.weeklyGoalMinutes {
+                guard (1...Project.maxWeeklyGoalMinutes).contains(goal) else { throw invalid }
+            }
             try check.saveProject(p.name)
         }
         let allowed = Set(visible.map { $0.id.uuidString } + ["panel","pause","end"])

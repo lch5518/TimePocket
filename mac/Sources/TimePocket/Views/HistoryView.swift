@@ -172,24 +172,53 @@ struct HistoryView: View {
 
     private func projectRow(_ id: UUID?, _ totals: Totals) -> some View {
         let title = store.ledger.name(id)
-        return HStack(spacing: 6) {
-            if id == nil {
-                Image(systemName: "tray")
-                    .foregroundStyle(.secondary).accessibilityHidden(true)
-            } else {
-                Circle()
-                    .fill(store.ledger.tintColor(for: id))
-                    .frame(width: 8, height: 8)
-                    .frame(width: 14)
-                    .accessibilityHidden(true)
+        let goalMinutes = id.flatMap { pid in store.ledger.projects.first { $0.id == pid }?.weeklyGoalMinutes }
+        let seconds = totals.byProject[id] ?? 0
+        let progress: WeeklyTargetProgress? = (state.period == .week ? goalMinutes : nil).map {
+            WeeklyTargetProgress(trackedSeconds: seconds, goalMinutes: $0)
+        }
+        return VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 6) {
+                if id == nil {
+                    Image(systemName: "tray")
+                        .foregroundStyle(.secondary).accessibilityHidden(true)
+                } else {
+                    Circle()
+                        .fill(store.ledger.tintColor(for: id))
+                        .frame(width: 8, height: 8)
+                        .frame(width: 14)
+                        .accessibilityHidden(true)
+                }
+                Text(title).lineLimit(1)
+                Spacer(minLength: 0)
+                if let progress {
+                    Text(seconds > 0
+                         ? "\(Clock.brief(seconds, language: language)) · \(progress.percent)%"
+                         : "\(progress.percent)%")
+                        .font(.caption).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+                } else if let tracked = totals.byProject[id] {
+                    Text(Clock.brief(tracked, language: language))
+                        .font(.caption).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+                }
             }
-            Text(title).lineLimit(1)
-            Spacer(minLength: 0)
-            if let seconds = totals.byProject[id] {
-                Text(Clock.brief(seconds, language: language))
-                    .font(.caption).monospacedDigit().foregroundStyle(.secondary).fixedSize()
+            if let progress {
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(Color.primary.opacity(0.09))
+                        if progress.clampedRatio > 0 {
+                            Capsule()
+                                .fill(store.ledger.tintColor(for: id).opacity(0.85))
+                                .frame(width: max(3, geo.size.width * progress.clampedRatio))
+                        }
+                    }
+                }
+                .frame(height: 3)
+                .padding(.leading, 20)
+                .accessibilityHidden(true)
             }
-        }.tag(HistoryScope.project(id)).help(title)
+        }
+        .tag(HistoryScope.project(id))
+        .help(progress.map { title + " · " + L10n.weeklyTargetProgress($0, language: language) } ?? title)
     }
 
     private func header(_ history: FocusHistory) -> some View {
