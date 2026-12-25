@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="#macos"><img src="docs/images/macos.svg" alt="macOS 1.5.0"></a>
+  <a href="#macos"><img src="docs/images/macos.svg" alt="macOS 1.6.0"></a>
   <a href="#mobile-experimental-preview"><img src="docs/images/mobile.svg" alt="Mobile preview 0.2.7"></a>
   <a href="LICENSE"><img src="docs/images/license.svg" alt="MIT License"></a>
 </p>
@@ -24,10 +24,10 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/lch5518/TimePocket/releases/download/mac-v1.5.0/TimePocket-1.5.0-arm64.dmg"><img src="docs/images/download-mac.svg" alt="Download Time Pocket for Mac 1.5.0 (DMG)" width="278" height="46"></a><br>
-  <strong>1.5.0</strong> · Apple Silicon · macOS 14+ · 1.7 MB · Signed &amp; notarized<br>
+  <a href="https://github.com/lch5518/TimePocket/releases/download/mac-v1.6.0/TimePocket-1.6.0-arm64.dmg"><img src="docs/images/download-mac.svg" alt="Download Time Pocket for Mac 1.6.0 (DMG)" width="278" height="46"></a><br>
+  <strong>1.6.0</strong> · Apple Silicon · macOS 14+ · 1.8 MB · Signed &amp; notarized<br>
   <a href="#install-on-mac">Installation guide</a> &nbsp;·&nbsp;
-  <a href="https://github.com/lch5518/TimePocket/releases/download/mac-v1.5.0/TimePocket-1.5.0-arm64.dmg.sha256">SHA-256 checksum</a> &nbsp;·&nbsp;
+  <a href="https://github.com/lch5518/TimePocket/releases/download/mac-v1.6.0/TimePocket-1.6.0-arm64.dmg.sha256">SHA-256 checksum</a> &nbsp;·&nbsp;
   <a href="#build-the-mac-app-from-source">Build from source</a>
 </p>
 
@@ -85,22 +85,22 @@ Tap anywhere on a project card to start. The large clock shows the current sessi
 
 The Mac app runs on its own. You only need the DMG and an Apple Silicon Mac running macOS 14 or later.
 
-**Upgrading?** Version 1.5.0 uses your existing records. Finish all timers and breaks, [export a backup](mac/README.md#protect-your-records) in **Settings → Data**, then quit Time Pocket. Starting with 1.4.0, future releases can be installed with one click from **Settings → General → Software Update**.
+**Upgrading?** Version 1.6.0 uses your existing records. [Export a backup](mac/README.md#protect-your-records) in **Settings → Data**, then quit Time Pocket before replacing the app manually. Starting with 1.4.0, future releases can be installed with one click from **Settings → General → Software Update**.
 
-1. [Download Time Pocket for Mac 1.5.0](https://github.com/lch5518/TimePocket/releases/download/mac-v1.5.0/TimePocket-1.5.0-arm64.dmg) and open the DMG.
+1. [Download Time Pocket for Mac 1.6.0](https://github.com/lch5518/TimePocket/releases/download/mac-v1.6.0/TimePocket-1.6.0-arm64.dmg) and open the DMG.
 2. Drag **Time Pocket** into **Applications**, then launch it from there. Look for the flame in the menu bar. The app has no Dock icon.
 3. In the panel, choose **New Project**, enter a name and press <kbd>Return</kbd> to start your first timer. Click the flame to reopen the panel.
 
 ![A pointer drags Time Pocket from the left to the Applications folder on the right.](docs/images/mac-install.gif)
 
-The app starts in English. Switch to Korean in **Settings → General → Language**. If the camera housing hides the flame, reopen Time Pocket to show the panel.
+The app matches Korean on Korean-language Macs and defaults to English otherwise; switch anytime in **Settings → General → Language**. If the camera housing hides the flame, reopen Time Pocket to show the panel.
 
 ### Build the Mac app from source
 
 You can also build the same version locally with Xcode developer tools.
 
 ```sh
-git clone --depth 1 --branch mac-v1.5.0 https://github.com/lch5518/TimePocket.git
+git clone --depth 1 --branch mac-v1.6.0 https://github.com/lch5518/TimePocket.git
 cd TimePocket/mac
 CONFIGURATION=release ./script/build_and_run.sh --package
 open "dist/Time Pocket.app"

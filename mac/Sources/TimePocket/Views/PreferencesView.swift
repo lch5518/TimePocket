@@ -158,7 +158,7 @@ struct PreferencesView: View {
                 SoftwareUpdateSection(updater: updater, language: store.language, recoveryActive: store.recovery != nil)
             } else {
                 Section {
-                    LabeledContent("Time Pocket for Mac", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.5.0")
+                    LabeledContent("Time Pocket for Mac", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.6.0")
                 }
             }
             Section(L10n.menuBar) {
